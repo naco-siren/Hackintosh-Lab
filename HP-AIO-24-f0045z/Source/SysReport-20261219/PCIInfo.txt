@@ -1,0 +1,96 @@
+01. Bridge device - Host bridge
+    Vendor ID: 0x1022, Device ID: 0x1576, RevisionID: 0x00, ClassCode: 0x060000, SubsystemVendorID: 0x103C, SubsystemID: 0x8430
+    DevicePath: PciRoot(0x0)/Pci(0x0,0x0)
+
+02. Display controller - VGA-compatible controller
+    Vendor ID: 0x1002, Device ID: 0x98E4, RevisionID: 0xDA, ClassCode: 0x030000, SubsystemVendorID: 0x103C, SubsystemID: 0x8430
+    DevicePath: PciRoot(0x0)/Pci(0x1,0x0)
+
+03. Multimedia controller - High definition audio device
+    Vendor ID: 0x1002, Device ID: 0x15B3, RevisionID: 0x00, ClassCode: 0x040300, SubsystemVendorID: 0x103C, SubsystemID: 0x8430
+    DevicePath: PciRoot(0x0)/Pci(0x1,0x1)
+
+04. Bridge device - Host bridge
+    Vendor ID: 0x1022, Device ID: 0x157B, RevisionID: 0x00, ClassCode: 0x060000, SubsystemVendorID: 0x0000, SubsystemID: 0x0000
+    DevicePath: PciRoot(0x0)/Pci(0x2,0x0)
+
+05. Bridge device - PCI-to-PCI bridge
+    Vendor ID: 0x1022, Device ID: 0x157C, RevisionID: 0x00, ClassCode: 0x060400
+    DevicePath: PciRoot(0x0)/Pci(0x2,0x1)
+
+06. Bridge device - PCI-to-PCI bridge
+    Vendor ID: 0x1022, Device ID: 0x157C, RevisionID: 0x00, ClassCode: 0x060400
+    DevicePath: PciRoot(0x0)/Pci(0x2,0x2)
+
+07. Network controller - Ethernet controller
+    Vendor ID: 0x10EC, Device ID: 0x8168, RevisionID: 0x15, ClassCode: 0x020000, SubsystemVendorID: 0x103C, SubsystemID: 0x8430
+    DevicePath: PciRoot(0x0)/Pci(0x2,0x2)/Pci(0x0,0x0)
+
+08. Bridge device - PCI-to-PCI bridge
+    Vendor ID: 0x1022, Device ID: 0x157C, RevisionID: 0x00, ClassCode: 0x060400
+    DevicePath: PciRoot(0x0)/Pci(0x2,0x3)
+
+09. Network controller - Other network controller
+    Vendor ID: 0x8086, Device ID: 0x24F3, RevisionID: 0x3A, ClassCode: 0x028000, SubsystemVendorID: 0x8086, SubsystemID: 0x0010
+    DevicePath: PciRoot(0x0)/Pci(0x2,0x3)/Pci(0x0,0x0)
+
+10. Bridge device - Host bridge
+    Vendor ID: 0x1022, Device ID: 0x157B, RevisionID: 0x00, ClassCode: 0x060000, SubsystemVendorID: 0x0000, SubsystemID: 0x0000
+    DevicePath: PciRoot(0x0)/Pci(0x3,0x0)
+
+11. Encryption/decryption controller - Other encryption and decryption controller
+    Vendor ID: 0x1022, Device ID: 0x1578, RevisionID: 0x00, ClassCode: 0x108000, SubsystemVendorID: 0x103C, SubsystemID: 0x8430
+    DevicePath: PciRoot(0x0)/Pci(0x8,0x0)
+
+12. Bridge device - Host bridge
+    Vendor ID: 0x1022, Device ID: 0x157D, RevisionID: 0x00, ClassCode: 0x060000, SubsystemVendorID: 0x0000, SubsystemID: 0x0000
+    DevicePath: PciRoot(0x0)/Pci(0x9,0x0)
+
+13. Multimedia controller - High definition audio device
+    Vendor ID: 0x1022, Device ID: 0x157A, RevisionID: 0x00, ClassCode: 0x040300, SubsystemVendorID: 0x103C, SubsystemID: 0x8430
+    DevicePath: PciRoot(0x0)/Pci(0x9,0x2)
+
+14. Serial bus controller - Universal Serial Bus xHCI controller
+    Vendor ID: 0x1022, Device ID: 0x7914, RevisionID: 0x20, ClassCode: 0x0C0330, SubsystemVendorID: 0x103C, SubsystemID: 0x8430
+    DevicePath: PciRoot(0x0)/Pci(0x10,0x0)
+
+15. Mass storage controller - Serial ATA controller using AHCI
+    Vendor ID: 0x1022, Device ID: 0x7901, RevisionID: 0x4B, ClassCode: 0x010601, SubsystemVendorID: 0x103C, SubsystemID: 0x8430
+    DevicePath: PciRoot(0x0)/Pci(0x11,0x0)
+
+16. Serial bus controller - Universal Serial Bus EHCI controller
+    Vendor ID: 0x1022, Device ID: 0x7908, RevisionID: 0x49, ClassCode: 0x0C0320, SubsystemVendorID: 0x103C, SubsystemID: 0x8430
+    DevicePath: PciRoot(0x0)/Pci(0x12,0x0)
+
+17. Serial bus controller - SMBus controller
+    Vendor ID: 0x1022, Device ID: 0x790B, RevisionID: 0x4B, ClassCode: 0x0C0500, SubsystemVendorID: 0x103C, SubsystemID: 0x8430
+    DevicePath: PciRoot(0x0)/Pci(0x14,0x0)
+
+18. Bridge device - ISA bridge
+    Vendor ID: 0x1022, Device ID: 0x790E, RevisionID: 0x11, ClassCode: 0x060100, SubsystemVendorID: 0x103C, SubsystemID: 0x8430
+    DevicePath: PciRoot(0x0)/Pci(0x14,0x3)
+
+19. Bridge device - Host bridge
+    Vendor ID: 0x1022, Device ID: 0x15B0, RevisionID: 0x00, ClassCode: 0x060000, SubsystemVendorID: 0x0000, SubsystemID: 0x0000
+    DevicePath: PciRoot(0x0)/Pci(0x18,0x0)
+
+20. Bridge device - Host bridge
+    Vendor ID: 0x1022, Device ID: 0x15B1, RevisionID: 0x00, ClassCode: 0x060000, SubsystemVendorID: 0x0000, SubsystemID: 0x0000
+    DevicePath: PciRoot(0x0)/Pci(0x18,0x1)
+
+21. Bridge device - Host bridge
+    Vendor ID: 0x1022, Device ID: 0x15B2, RevisionID: 0x00, ClassCode: 0x060000, SubsystemVendorID: 0x0000, SubsystemID: 0x0000
+    DevicePath: PciRoot(0x0)/Pci(0x18,0x2)
+
+22. Bridge device - Host bridge
+    Vendor ID: 0x1022, Device ID: 0x15B3, RevisionID: 0x00, ClassCode: 0x060000, SubsystemVendorID: 0x0000, SubsystemID: 0x0000
+    DevicePath: PciRoot(0x0)/Pci(0x18,0x3)
+
+23. Bridge device - Host bridge
+    Vendor ID: 0x1022, Device ID: 0x15B4, RevisionID: 0x00, ClassCode: 0x060000, SubsystemVendorID: 0x0000, SubsystemID: 0x0000
+    DevicePath: PciRoot(0x0)/Pci(0x18,0x4)
+
+24. Bridge device - Host bridge
+    Vendor ID: 0x1022, Device ID: 0x15B5, RevisionID: 0x00, ClassCode: 0x060000, SubsystemVendorID: 0x0000, SubsystemID: 0x0000
+    DevicePath: PciRoot(0x0)/Pci(0x18,0x5)
+
