@@ -1,9 +1,9 @@
 # HP All-in-One 24-f0045z — Hackintosh Status
 
-> ## 🧪 Untested: not booted yet
-> The EFIs were built from a Linux dump of this machine and the setups that work on other A9-9425 machines. Every
-> choice that hasn't been checked on this machine is marked in [`Scripts/make_config.py`](Scripts/make_config.py).
-> Graphics rely on [UnifiedRed](https://github.com/CL0utM4N/UnifiedRed) 0.3.0, an experimental pre-release.
+> ## 🧪 Experimental
+> Ventura installs and boots with graphics acceleration and Wi-Fi, but Bluetooth, audio and the touchscreen don't
+> work yet (see [Status](#status)). Graphics rely on [UnifiedRed](https://github.com/CL0utM4N/UnifiedRed) 0.3.0, an
+> experimental pre-release.
 
 ## Hardware
 
@@ -22,7 +22,8 @@
 | SMBIOS | `iMac19,1` |
 
 Linux probe dump (lspci/lsusb/dmesg/dmidecode; serials redacted) in
-[`Source/dump-20261219-0958/`](Source/dump-20261219-0958/). It lists the ACPI tables but doesn't contain them.
+[`Source/dump-20261219-0958/`](Source/dump-20261219-0958/). The ACPI tables (minus `MSDM`, which holds the Windows
+product key) and PCI info come from OpenCore's SysReport: [`Source/SysReport-20261219/`](Source/SysReport-20261219/).
 
 ## Which EFI
 
@@ -34,7 +35,7 @@ Linux probe dump (lspci/lsusb/dmesg/dmidecode; serials redacted) in
 - **SMBIOS is blank** in these committed configs. `Scripts/build.sh` generates your own (`Source/smbios.local.plist`,
   gitignored) and writes ready-to-copy EFIs to `EFIs/local/…` (gitignored too). It reads its pinned inputs from
   `$RESOURCES` (default `~/Projects/Hacktinosh/Resources`): OpenCore 1.0.8 (DEBUG + RELEASE), OcBinaryData master
-  (incl. `HfsPlus.efi`), Lilu 1.7.2, VirtualSMC 1.3.8, AppleALC 1.9.8, BrcmPatchRAM 2.7.2 (for BlueToolFixup),
+  (incl. `HfsPlus.efi`), Lilu 1.7.2, VirtualSMC 1.3.8, VoodooHDA 3.7.1-alpha, BrcmPatchRAM 2.7.2 (for BlueToolFixup),
   ECEnabler 1.0.6, UnifiedRed 0.3.0 (released as `CarrizoRed`, + its `SSDT-PNLF`), FCHXHCIFix 1.1.0 (+ its SSDTs),
   RealtekRTL8111 3.0.0, AirportItlwm 2.3.0 (Ventura build), IntelBluetoothFirmware 2.4.0, AMD_Vanilla at `eaf52ef`
   (core count set to 2 by `make_config.py`).
@@ -59,35 +60,39 @@ is UnifiedRed's EFI for the ASUS D509BA, which has the same APU and the same FCH
 - **USB:** FCHXHCIFix (the FCH xHCI's interrupts never reach macOS) + the `AppleUSBXHCI::reset()` timeout patch, and
   from its README: `SSDT-XOSI` + `_OSI → XOSI` (the firmware turns the HPET off unless it sees Windows),
   `SSDT-FCHXHCI` (clears the xHCI/EHCI D3cold flags), `SSDT-FCHSLEEP` + `_PTS → ZPTS` (sleep), and the `GHUB` `_UPC`
-  patch (Dell 3475 firmware bug that hides the internal USB 2 hub; matches nothing if this firmware is fine).
+  patch (the Dell 3475's firmware bug that hides the internal USB 2 hub; this DSDT has it too).
 - **EC:** fake `EC` + `USBX` (`Source/ACPI/SSDT-EC-USBX.dsl`), ECEnabler for the real `EC0`.
 - **Memory map:** this firmware has a Memory Attributes Table, so `RebuildAppleMemoryMap` + `SyncRuntimePermissions`
   and no `EnableWriteUnprotector`.
+- **Fusion Drive:** `UEFI → APFS → GlobalConnect`, or OpenCore connects `apfs.efi` to one tier only and finds no
+  macOS volume.
 - **Wi-Fi/BT:** AirportItlwm (needs `SecureBootModel` Default for `IO80211FamilyLegacy`), IntelBluetoothFirmware +
-  IntelBTPatcher + BlueToolFixup.
+  IntelBTPatcher + BlueToolFixup, and the NVRAM variables `bluetoothInternalControllerInfo` /
+  `bluetoothExternalDongleFailed`.
+- **Audio:** VoodooHDA. AppleHDA doesn't start on this AMD controller (AppleALC only patches the Zen ones).
 
 ## Status
 
-Nothing is confirmed yet. Expected, from the same APU on the D509BA and the Dell Inspiron 3475 AIO:
+Ventura 13, installed on a Fusion Drive (SSD + HDD), 2026-12-19:
 
-- 🟡 Display + Metal acceleration (UnifiedRed), brightness
-- 🟡 USB, including the keyboard/mouse receiver and Bluetooth behind the internal USB 2 hub
-- 🟡 Ethernet, Wi-Fi, Bluetooth
-- ❓ **Audio**: AppleALC has no entry for the controller `1022:157a`, so it may not attach at all. `alcid=3` is a first guess
-- ❓ Sleep: the config has UnifiedRed's FCH sleep setup (`SSDT-FCHSLEEP`, no `_PRW` overrides), which works on the
-  D509BA and the Dell 3475; Ventura itself is untested there (UnifiedRed `docs/SLEEP.md`)
-- ❓ Touchscreen (Melfas `1fd2:6102`, USB HID), untested
-- ❌ Webcam and card reader not looked at
+- ✅ Install and boot
+- ✅ Display with Metal acceleration (UnifiedRed)
+- ✅ Wi-Fi (AirportItlwm; shows up as native Wi-Fi in the menu bar)
+- ✅ USB keyboard and mouse
+- 🟡 High CPU load. Cause not known yet; a fresh install also spends its first hours indexing
+- ❌ **Bluetooth**: all three kexts load, nothing works. Next try: the NVRAM variables above
+- ❌ **Audio**: with AppleALC, no audio device at all. Next try: VoodooHDA
+- ❌ **Touchscreen** (Melfas `1fd2:6102`): a USB HID multi-touch digitizer, not I2C. macOS has no driver for those
+- ❓ Sleep: turned off, untested. The config has UnifiedRed's FCH sleep setup (`SSDT-FCHSLEEP`, no `_PRW` overrides)
+- ❓ Ethernet, brightness, webcam, card reader: not checked
 
-## First boot
+[`Scripts/diagnose.sh`](Scripts/diagnose.sh), run on the machine, writes what macOS sees of Bluetooth, audio, the
+touchscreen and the CPU load to one file on the Desktop.
 
-1. Boot the **DEBUG** EFI **from `EFIs/local/`** (it has the SMBIOS) from the installer USB. The committed one
-   halts with `Grabbed zero system-id for SB`: `SecureBootModel` Default needs a `SystemUUID`.
-2. Whatever happens, send back from the USB stick's EFI partition: `EFI/SysReport/` (ACPI tables, PCI info; written on
-   the first boot) and the `opencore-*.txt` log. Plus a photo of the screen where it stops, and any panic text.
-3. The ACPI tables answer the guesses in `make_config.py`: whether `HPET._STA` depends on `OSVR` (`SSDT-XOSI`), the names of
-   the D3cold flags (`XHCD`/`EHCD`), the `_PTS` signature (one argument), the `GHUB` `_UPC`, and PCI0's `_UID` (which
-   of the two iGPU `DeviceProperties` paths is real).
+## Booting
+
+Boot the EFI **from `EFIs/local/`** (it has the SMBIOS). The committed one halts with `Grabbed zero system-id for SB`:
+`SecureBootModel` Default needs a `SystemUUID`.
 
 ### If it doesn't boot
 
@@ -111,6 +116,7 @@ HP-AIO-24-f0045z/
 │   │   ├── DEBUG/EFI/
 │   │   └── RELEASE/EFI/
 │   └── local/               ← your EFIs with SMBIOS (gitignored)
-├── Source/                  ← hand-made SSDT (ACPI/), Linux dump
-└── Scripts/                 ← build.sh + make_config.py (config generator, every choice commented), gen_smbios.py
+├── Source/                  ← hand-made SSDT (ACPI/), Linux dump, OpenCore SysReport (ACPI tables, PCI)
+└── Scripts/                 ← build.sh + make_config.py (config generator, every choice commented), gen_smbios.py,
+                               diagnose.sh (run on the machine)
 ```
