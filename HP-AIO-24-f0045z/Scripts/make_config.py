@@ -6,9 +6,9 @@ reference EFI of UnifiedRed (References/UnifiedRed/scripts/build_efi_d509ba.py, 
 1002:98e4 rev 0xDA and FCH xHCI 1022:7914, on AMI firmware with EC0 at the same path). Every choice that differs from
 Sample.plist carries its reason inline; "dump" means Source/dump-20261219-0958 (Fedora 45, BIOS F.20).
 
-Not booted yet: the dump has no ACPI table binaries, so the DSDT-dependent parts follow AMD's reference firmware as
-found on the D509BA and Dell Inspiron 3475 (an AIO with the same APU family) and are written to do nothing if this
-firmware differs. The DEBUG build turns on SysReport, which writes the ACPI tables to the ESP on its first boot.
+The DSDT-dependent parts were first written from AMD's reference firmware as found on the D509BA and Dell Inspiron
+3475 (an AIO with the same APU family), then checked against this machine's tables: Source/SysReport-20261219/ (the
+DEBUG build's SysReport; "DSDT" below means that dump).
 
 usage: make_config.py <Sample.plist> <AMD_Vanilla patches.plist> <out config.plist> <release|debug> [smbios.local.plist]
        make_config.py --layout      -> prints "<macOS>/<WLAN>" (the EFIs/ sub-path build.sh uses)
@@ -24,12 +24,20 @@ MACOS = "13"
 WLAN = "8260NGW"
 WLAN_DESC = "Intel Dual Band Wireless-AC 8260 (8260NGW): Wi-Fi PCIe 8086:24f3 + USB Bluetooth 8087:0a2b"
 WLAN_BOOT_ARGS = []
+# Intel Bluetooth on Ventura: with all three kexts loaded, Bluetooth did nothing on the first boot. These NVRAM
+# variables are the fix reported for that on Ventura (IntelBluetoothFirmware issues #438/#441: bluetoothd then accepts
+# the card as a third-party dongle). Zeroed values, also listed under NVRAM Delete so a config change replaces them.
+WLAN_NVRAM = {
+    "bluetoothInternalControllerInfo": bytes(14),
+    "bluetoothExternalDongleFailed": bytes(1),
+}
 LAYOUT = f"{MACOS}/{WLAN}"
 KNOWN_ISSUES = [
-    "UNTESTED: built from a Linux dump; not booted on the machine yet.",
     "Graphics rely on UnifiedRed 0.3.0, an experimental pre-release (expect the odd panic or black screen). "
     "Black screen: add -crnoaccel (display only). -croff disables it.",
-    "Audio (ALC236 on the AMD HDA controller 1022:157a) is a guess: AppleALC has no entry for that controller.",
+    "Touchscreen (USB HID digitizer 1fd2:6102): no macOS driver.",
+    "Bluetooth and audio (VoodooHDA) not confirmed working yet.",
+    "Sleep untested.",
 ]
 
 SMBIOS_MODEL = "iMac19,1"
@@ -78,11 +86,11 @@ def main(sample, vanilla, out, flavour, smbios_path=None):
     # ---------------- ACPI ----------------
     p["ACPI"]["Add"] = [
         ssdt("SSDT-EC-USBX.aml", "Fake EC next to EC0 under SBRG + USBX (hand-made, Source/ACPI)"),
-        # FCHXHCIFix 1.1.0 release zip, Install steps 5-7. AMD's reference firmware switches the HPET off unless
-        # _OSI claims Windows Vista+; macOS needs it (D509BA: dead keyboard/USB without it).
+        # FCHXHCIFix 1.1.0 release zip, Install steps 5-7. HPET._STA returns 0x0F only if OSVR >= 0x0C (DSDT), and
+        # OSVR comes from _OSI ("Windows ..."); macOS needs the HPET (D509BA: dead keyboard/USB without it).
         ssdt("SSDT-XOSI.aml", "XOSI: firmware sees Windows 10 under macOS (FCHXHCIFix 1.1.0; with _OSI -> XOSI)"),
-        # Windows 8+ mode arms the FCH xHCI/EHCI D3cold flags (XHCD/EHCD) macOS can't come back from (Dell 3475:
-        # USB 2 dead). CondRefOf-guarded: does nothing if this firmware lacks them.
+        # Windows 8+ mode arms the FCH xHCI/EHCI D3cold flags macOS can't come back from (Dell 3475: USB 2 dead).
+        # The DSDT has both, as \XHCD and \EHCD.
         ssdt("SSDT-FCHXHCI.aml", "Clear XHCD/EHCD under macOS (FCHXHCIFix 1.1.0; needed with SSDT-XOSI)"),
         ssdt("SSDT-FCHSLEEP.aml", "Keep EHCI powered through _PTS so it doesn't wake S3 at once (FCHXHCIFix 1.1.0)"),
         # eDP panel (dump: card1-eDP-1, backlight amdgpu_bl1). Without PNLF the panel attaches as AppleDisplay:
@@ -91,12 +99,12 @@ def main(sample, vanilla, out, flavour, smbios_path=None):
     ]
     p["ACPI"]["Delete"] = []
     p["ACPI"]["Patch"] = [
+        # OpenCore log: 22 replacements, _PTS 1, GHUB 1.
         acpi_patch("_OSI -> XOSI (pairs with SSDT-XOSI)", "5F4F5349", "584F5349", 0),
         acpi_patch("_PTS -> ZPTS, definition only (pairs with SSDT-FCHSLEEP)", "5F50545301", "5A50545301", 1),
         # FCHXHCIFix README "USB 2 hub port marked not connectable" (Dell Inspiron 3475 AIO): EHC1.RHUB.GHUB _UPC
-        # starting with Zero hides the FCH's internal USB 2 hub 0438:7900 from macOS. Behind it here (dump lsusb):
-        # the Logitech receiver (keyboard + mouse), Intel Bluetooth, the webcam. Find is GHUB + _ADR 1 + that exact
-        # _UPC, so on firmware that already marks it connectable it matches nothing.
+        # starting with Zero hides the FCH's internal USB 2 hub 0438:7900 from macOS. This DSDT has the same bug.
+        # Behind the hub (dump lsusb): the Logitech receiver (keyboard + mouse), Intel Bluetooth, the webcam.
         acpi_patch("EHC1 GHUB _UPC: connectable", "47485542085F41445201085F555043120704000AFF0000",
                    "47485542085F41445201085F555043120704010AFF0000", 1),
     ]
@@ -117,13 +125,9 @@ def main(sample, vanilla, out, flavour, smbios_path=None):
 
     # ---------------- DeviceProperties ----------------
     # Apple's Polaris drivers only match their own device IDs; UnifiedRed adapts them to the Stoney iGPU (00:01.0).
-    # The iGPU sits under PciRoot(0x0) on most of these machines but PciRoot(0x1) on the Dell 3475 AIO, and the dump
-    # doesn't show PCI0's _UID. OpenCore silently skips a path that doesn't exist, so both are listed; drop the wrong
-    # one once `gfxutil -f VGA` (or SysReport) shows the real path.
-    igpu = {"device-id": IGPU_DEVICE_ID}
+    # PciRoot(0x0): PCI0 _UID is Zero (DSDT), and SysReport PCIInfo lists the iGPU at PciRoot(0x0)/Pci(0x1,0x0).
     p["DeviceProperties"] = {"Add": {
-        "PciRoot(0x0)/Pci(0x1,0x0)": dict(igpu),
-        "PciRoot(0x1)/Pci(0x1,0x0)": dict(igpu),
+        "PciRoot(0x0)/Pci(0x1,0x0)": {"device-id": IGPU_DEVICE_ID},
     }, "Delete": {}}
 
     # ---------------- Kernel ----------------
@@ -137,9 +141,13 @@ def main(sample, vanilla, out, flavour, smbios_path=None):
         # UnifiedRed 0.3.0 is the newest release; it predates the rename, so the bundle is still CarrizoRed.kext
         # (boot-args keep their -cr names either way). It also names the GPU and CPU in About This Mac.
         kext("CarrizoRed.kext", "UnifiedRed 0.3.0: Stoney iGPU on Apple's Polaris drivers (display + Metal)"),
-        # Codec ALC236 on the AMD HDA controller 1022:157a (dump dmesg: speaker 0x14, headphone 0x21, internal mic
-        # 0x12, mic 0x19). AppleALC lists no controller entry for 157a (only the Zen ones), so this may not attach.
-        kext("AppleALC.kext", "Audio ALC236 (alcid boot-arg; controller 1022:157a unverified)"),
+        # Codec ALC236 on the AMD HDA controller 1022:157a (DSDT: PCI0.AZAL, 00:09.2). AppleHDAController only starts
+        # on controllers in its own table; AppleALC patches AMD into it for the Zen IDs 1457/1487/15E3 only
+        # (Controllers.plist 1.9.8), and with AppleALC + alcid=3 System Information listed no audio device at all.
+        # VoodooHDA drives any HDA controller by PCI class instead. 3.7.1 is the first build with IOAudioFamily
+        # compiled in, so it no longer depends on a family missing from the boot kernel collection (11+) and can be
+        # injected; it is still an alpha. Bundle VoodooHDA_BL.kext, ID org.voodoo.driver.VoodooHDA.
+        kext("VoodooHDA_BL.kext", "Audio: ALC236 on 1022:157a + HDMI 1002:15b3 (VoodooHDA 3.7.1-alpha)"),
         kext("RealtekRTL8111.kext", "Ethernet RTL8111H 10ec:8168 (dump: XID 541)"),
         # The FCH xHCI's interrupts never reach macOS; without this USB runs off a 2 s fallback timer (FCHXHCIFix
         # README). Also attaches FCHHubSleep to the internal hub 0438:7900 for sleep.
@@ -212,16 +220,15 @@ def main(sample, vanilla, out, flavour, smbios_path=None):
     nv = p["NVRAM"]["Add"]["7C436110-AB2A-4BBB-A880-FE41995C9F82"]
     nv.pop("#INFO (prev-lang:kbd)", None)
     # npci=0x3000: AMD without an "Above 4G decoding" BIOS option (fx.md; the D509BA and HP Kabini EFIs too).
-    # alcid=3: a starting point among AppleALC's ALC236 layouts (see its Supported Codecs list); if the controller
-    # attaches but stays silent, try the others there.
     # debug: -crdbg = UnifiedRed's debug log (with its Debug build); debug=0x100 keeps a panic on screen.
-    common = "keepsyms=1 npci=0x3000 alcid=3"
+    common = "keepsyms=1 npci=0x3000"
     nv["boot-args"] = (f"-v {common} debug=0x100 -liludbgall msgbuf=1048576 -crdbg" if debug else common) + \
         "".join(" " + a for a in WLAN_BOOT_ARGS)
     nv["prev-lang:kbd"] = "en-US:0"
     nv["csr-active-config"] = bytes.fromhex("00000000")
+    nv.update(WLAN_NVRAM)
     p["NVRAM"]["Delete"]["7C436110-AB2A-4BBB-A880-FE41995C9F82"] = [
-        "boot-args", "ForceDisplayRotationInEFI", "csr-active-config", "prev-lang:kbd"]
+        "boot-args", "ForceDisplayRotationInEFI", "csr-active-config", "prev-lang:kbd", *WLAN_NVRAM]
 
     # ---------------- PlatformInfo ----------------
     # iMac19,1: Ventura-supported, shipped with Polaris. Not MacPro7,1 / iMacPro1,1 / MacPro6,1: AppleIntelMCEReporter
@@ -265,7 +272,8 @@ def main(sample, vanilla, out, flavour, smbios_path=None):
         "macOS": f"{MACOS} (Ventura)",
         "WLAN": WLAN_DESC,
         "WLAN-coupled": [f"Kernel/Add: {e['BundlePath']}" for e in k["Add"] if e["Comment"].startswith("[WLAN]")]
-                        + [f"boot-args: {a}" for a in WLAN_BOOT_ARGS],
+                        + [f"boot-args: {a}" for a in WLAN_BOOT_ARGS]
+                        + [f"NVRAM: {key}" for key in WLAN_NVRAM],
         "KnownIssues": KNOWN_ISSUES,
         "Readme": "HP-AIO-24-f0045z/README.md",
     }

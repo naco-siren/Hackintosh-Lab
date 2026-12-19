@@ -2,9 +2,9 @@
 
 This EFI is for the **HP All-in-One 24-f0045z** (AMD A9-9425) with its stock **Intel 8260NGW** Wi-Fi/Bluetooth card, on **macOS 13 Ventura**.
 
-## 1. 🧪 Untested and experimental
+## 1. 🧪 Experimental
 
-**Nobody has booted this EFI yet.** It was built from a Linux hardware dump of this machine and from the setups that work on other A9-9425 machines.
+Ventura installs and boots with graphics acceleration and Wi-Fi. **Bluetooth, audio and the touchscreen don't work yet**; see the machine [README](../../../README.md).
 
 The graphics depend on [UnifiedRed](https://github.com/CL0utM4N/UnifiedRed) 0.3.0, an experimental pre-release driver. Expect the odd black screen or crash. If you get a black screen, add `-crnoaccel` to `boot-args`: you get a picture without graphics acceleration.
 
@@ -20,7 +20,7 @@ The `config.plist` here ships with **blank SMBIOS** (serial, MLB, UUID, ROM). **
 
 | Folder | Use it for |
 |---|---|
-| [`DEBUG/EFI`](DEBUG/EFI) | **The first boot**, and troubleshooting: verbose boot, debug logs, slower. It also saves the machine's ACPI tables to `EFI/SysReport` on the USB stick, which this EFI still needs to be checked against. |
-| [`RELEASE/EFI`](RELEASE/EFI) | Daily use, once DEBUG boots. Copy it to your USB stick's or disk's EFI partition. |
+| [`RELEASE/EFI`](RELEASE/EFI) | Daily use. Copy it to your USB stick's or disk's EFI partition. |
+| [`DEBUG/EFI`](DEBUG/EFI) | Troubleshooting only: verbose boot, debug logs, slower. It also saves the machine's ACPI tables to `EFI/SysReport`. |
 
 Everything else (what should work, what to check, how it was built) is in the machine [README](../../../README.md).

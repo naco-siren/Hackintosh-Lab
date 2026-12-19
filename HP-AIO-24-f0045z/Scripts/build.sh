@@ -38,7 +38,7 @@ acidanthera/Lilu-1.7.2-$F.zip:Lilu.kext
 acidanthera/VirtualSMC-1.3.8-$F.zip:Kexts/VirtualSMC.kext
 averycblack/ECEnabler-1.0.6-$F.zip:ECEnabler.kext
 CL0utM4N/CarrizoRed-0.3.0-$Fc.zip:CarrizoRed.kext
-acidanthera/AppleALC-1.9.8-$F.zip:AppleALC.kext
+CloverHackyColor/VoodooHDA-v3.7.1-RELEASE-alpha-d9e642d.zip:VoodooHDA_BL.kext
 Mieze/RealtekRTL8111-V3.0.0.zip:RealtekRTL8111-V3.0.0/Release/RealtekRTL8111.kext
 CL0utM4N/FCHXHCIFix-1.1.0.zip:FCHXHCIFix.kext
 OpenIntelWireless/AirportItlwm_v2.3.0_stable_Ventura.kext.zip:AirportItlwm.kext

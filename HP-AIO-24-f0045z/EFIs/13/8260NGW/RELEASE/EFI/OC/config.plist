@@ -6,9 +6,10 @@
 	<dict>
 		<key>KnownIssues</key>
 		<array>
-			<string>UNTESTED: built from a Linux dump; not booted on the machine yet.</string>
 			<string>Graphics rely on UnifiedRed 0.3.0, an experimental pre-release (expect the odd panic or black screen). Black screen: add -crnoaccel (display only). -croff disables it.</string>
-			<string>Audio (ALC236 on the AMD HDA controller 1022:157a) is a guess: AppleALC has no entry for that controller.</string>
+			<string>Touchscreen (USB HID digitizer 1fd2:6102): no macOS driver.</string>
+			<string>Bluetooth and audio (VoodooHDA) not confirmed working yet.</string>
+			<string>Sleep untested.</string>
 		</array>
 		<key>Machine</key>
 		<string>HP All-in-One 24-f0045z (board 8430; AMD A9-9425 Stoney Ridge, Radeon R5 1002:98e4)</string>
@@ -22,6 +23,8 @@
 			<string>Kernel/Add: BlueToolFixup.kext</string>
 			<string>Kernel/Add: IntelBluetoothFirmware.kext</string>
 			<string>Kernel/Add: IntelBTPatcher.kext</string>
+			<string>NVRAM: bluetoothInternalControllerInfo</string>
+			<string>NVRAM: bluetoothExternalDongleFailed</string>
 		</array>
 		<key>macOS</key>
 		<string>13 (Ventura)</string>
@@ -282,13 +285,6 @@
 				72cAAA==
 				</data>
 			</dict>
-			<key>PciRoot(0x1)/Pci(0x1,0x0)</key>
-			<dict>
-				<key>device-id</key>
-				<data>
-				72cAAA==
-				</data>
-			</dict>
 		</dict>
 		<key>Delete</key>
 		<dict/>
@@ -373,13 +369,13 @@
 				<key>Arch</key>
 				<string>Any</string>
 				<key>BundlePath</key>
-				<string>AppleALC.kext</string>
+				<string>VoodooHDA_BL.kext</string>
 				<key>Comment</key>
-				<string>Audio ALC236 (alcid boot-arg; controller 1022:157a unverified)</string>
+				<string>Audio: ALC236 on 1022:157a + HDMI 1002:15b3 (VoodooHDA 3.7.1-alpha)</string>
 				<key>Enabled</key>
 				<true/>
 				<key>ExecutablePath</key>
-				<string>Contents/MacOS/AppleALC</string>
+				<string>Contents/MacOS/VoodooHDA_BL</string>
 				<key>MaxKernel</key>
 				<string></string>
 				<key>MinKernel</key>
@@ -1686,8 +1682,16 @@
 				<data>
 				Rg==
 				</data>
+				<key>bluetoothExternalDongleFailed</key>
+				<data>
+				AA==
+				</data>
+				<key>bluetoothInternalControllerInfo</key>
+				<data>
+				AAAAAAAAAAAAAAAAAAA=
+				</data>
 				<key>boot-args</key>
-				<string>keepsyms=1 npci=0x3000 alcid=3</string>
+				<string>keepsyms=1 npci=0x3000</string>
 				<key>csr-active-config</key>
 				<data>
 				AAAAAA==
@@ -1714,6 +1718,8 @@
 				<string>ForceDisplayRotationInEFI</string>
 				<string>csr-active-config</string>
 				<string>prev-lang:kbd</string>
+				<string>bluetoothInternalControllerInfo</string>
+				<string>bluetoothExternalDongleFailed</string>
 			</array>
 		</dict>
 		<key>LegacyOverwrite</key>
