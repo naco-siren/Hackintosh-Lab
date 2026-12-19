@@ -247,6 +247,12 @@ def main(sample, vanilla, out, flavour, smbios_path=None):
         drv("OpenCanopy.efi", "GUI picker"),
         drv("ResetNvramEntry.efi", "Reset NVRAM picker entry"),
     ]
+    # Fusion Drive (SSD + HDD, both on the FCH SATA controller). JumpStart loaded apfs.efi, then connected it to one
+    # tier's partition only ("OCJS: Connecting normally with disconnection APFS driver on handle ..."); the other tier
+    # was connected before apfs.efi existed, so the container never assembled: no APFS volume in "Adding fs", no
+    # macOS Installer entry after the installer's first stage. GlobalConnect reconnects every handle once apfs.efi is
+    # in (Configuration.pdf: "the only way to access APFS partitions on certain firmware, such as ... older HP").
+    u["APFS"].update({"GlobalConnect": True})
     u["Quirks"].update({
         "ReleaseUsbOwnership": True,     # D509BA reference: firmware keeps the FCH USB controllers otherwise
         "RequestBootVarRouting": True,
