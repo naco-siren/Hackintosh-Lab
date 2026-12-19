@@ -9,7 +9,8 @@
 #   EFIs/<macOS>/<WLAN>/<FLAV>/EFI          blank SMBIOS, safe to commit
 #   EFIs/local/<macOS>/<WLAN>/<FLAV>/EFI    with Source/smbios.local.plist, gitignored -> copy to an ESP
 # Inputs (OpenCore / kext / OcBinaryData zips) are NOT in this repo: they live in $RESOURCES
-# (default ~/Projects/Hacktinosh/Resources, next to References/ and Tools/).
+# (default ~/Projects/Hacktinosh/Resources, next to References/ and Tools/), sorted by class:
+#   OpenCore/OpenCore-<ver>-<FLAV>.zip  OcBinaryData/OcBinaryData-master.zip  Kexts/acidanthera/<Kext>-<ver>-<FLAV>.zip
 #
 # usage: Scripts/build.sh [RELEASE|DEBUG ...]   (default: both; generates Source/smbios.local.plist on first run)
 set -euo pipefail
@@ -32,8 +33,8 @@ trap 'rm -rf "$WORK"' EXIT
 
 echo "== common: OC Docs/ocvalidate, OcBinaryData, USBMap"
 mkdir -p "$WORK/oc-rel" "$WORK/ocbin" "$WORK/usbmap"
-unzip -q "$RES/OpenCore-$OC_VER-RELEASE.zip" 'Docs/*' 'Utilities/ocvalidate/*' -d "$WORK/oc-rel"
-unzip -q "$RES/OcBinaryData-master.zip" -d "$WORK/ocbin"
+unzip -q "$RES/OpenCore/OpenCore-$OC_VER-RELEASE.zip" 'Docs/*' 'Utilities/ocvalidate/*' -d "$WORK/oc-rel"
+unzip -q "$RES/OcBinaryData/OcBinaryData-master.zip" -d "$WORK/ocbin"
 OCBIN="$(find "$WORK/ocbin" -maxdepth 1 -mindepth 1 -type d | head -1)"
 OCVALIDATE="$WORK/oc-rel/Utilities/ocvalidate/ocvalidate"
 python3 -I "$HERE/make_usbmap.py" "$WORK/usbmap"
@@ -64,10 +65,10 @@ assemble() {  # $1 = flavour, $2 = dest dir, $3 = smbios plist or ""
 for flav in "${FLAVOURS[@]}"; do
   echo "== $flav: OpenCore $OC_VER + kexts"
   mkdir -p "$WORK/oc-$flav" "$WORK/kz-$flav" "$WORK/kexts-$flav"
-  unzip -q "$RES/OpenCore-$OC_VER-$flav.zip" 'X64/*' -d "$WORK/oc-$flav"
-  for z in "$RES/kexts/"*-"$flav".zip; do unzip -q -o "$z" -d "$WORK/kz-$flav"; done
+  unzip -q "$RES/OpenCore/OpenCore-$OC_VER-$flav.zip" 'X64/*' -d "$WORK/oc-$flav"
+  for z in "$RES/Kexts/acidanthera/"*-"$flav".zip; do unzip -q -o "$z" -d "$WORK/kz-$flav"; done
   for k in "${KEXTS[@]}"; do
-    [ -d "$WORK/kz-$flav/$k" ] || { echo "missing $k in $RES/kexts/*-$flav.zip" >&2; exit 1; }
+    [ -d "$WORK/kz-$flav/$k" ] || { echo "missing $k in $RES/Kexts/acidanthera/*-$flav.zip" >&2; exit 1; }
     cp -R "$WORK/kz-$flav/$k" "$WORK/kexts-$flav/"
   done
   # AirportBrcmFixup README: "You have to block (or remove) AirPortBrcm4360_Injector.kext in 11+".
