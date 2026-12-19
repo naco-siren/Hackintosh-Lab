@@ -14,7 +14,7 @@ Wi-Fi and Bluetooth are set up for the Intel 8260 (PCI ID `8086:24f3`, Bluetooth
 
 ## 3. Add your own serial numbers first
 
-The `config.plist` here ships with **blank SMBIOS** (serial, MLB, UUID, ROM). Fill in your own before you rely on iMessage or iCloud. Never copy someone else's.
+The `config.plist` here ships with **blank SMBIOS** (serial, MLB, UUID, ROM). **As shipped it doesn't boot**: Apple Secure Boot (needed for the Wi-Fi driver) needs a `SystemUUID`, and OpenCore stops with `Grabbed zero system-id for SB, this is not allowed` / `Halting on critical error`. Fill in your own SMBIOS first (`Scripts/build.sh` generates one). Never copy someone else's.
 
 ## Which folder?
 

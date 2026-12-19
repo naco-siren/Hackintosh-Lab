@@ -81,7 +81,8 @@ Nothing is confirmed yet. Expected, from the same APU on the D509BA and the Dell
 
 ## First boot
 
-1. Boot the **DEBUG** EFI from the installer USB.
+1. Boot the **DEBUG** EFI **from `EFIs/local/`** (it has the SMBIOS) from the installer USB. The committed one
+   halts with `Grabbed zero system-id for SB`: `SecureBootModel` Default needs a `SystemUUID`.
 2. Whatever happens, send back from the USB stick's EFI partition: `EFI/SysReport/` (ACPI tables, PCI info; written on
    the first boot) and the `opencore-*.txt` log. Plus a photo of the screen where it stops, and any panic text.
 3. The ACPI tables answer the guesses in `make_config.py`: whether `HPET._STA` depends on `OSVR` (`SSDT-XOSI`), the names of
