@@ -1,9 +1,9 @@
 # HP All-in-One 24-f0045z — Hackintosh Status
 
 > ## 🧪 Experimental
-> Ventura installs and boots with graphics acceleration, Wi-Fi and Bluetooth. Audio and the touchscreen don't work
-> yet (see [Status](#status)). Graphics rely on [UnifiedRed](https://github.com/CL0utM4N/UnifiedRed) 0.3.0, an
-> experimental pre-release.
+> Ventura installs and boots with graphics acceleration, Wi-Fi, Bluetooth and audio. The touchscreen enumerates
+> but does nothing when touched (see [Status](#status)). Graphics rely on
+> [UnifiedRed](https://github.com/CL0utM4N/UnifiedRed) 0.3.0, an experimental pre-release.
 
 ## Hardware
 
@@ -83,11 +83,12 @@ Ventura 13, installed on a Fusion Drive (SSD + HDD), 2026-12-19:
 - ✅ Wi-Fi (AirportItlwm; shows up as native Wi-Fi in the menu bar)
 - ✅ USB keyboard and mouse, webcam
 - ✅ Bluetooth (THIRD_PARTY_DONGLE, controller on)
-- 🟡 High CPU load on the DEBUG EFI: `logd` ~55%, and UnifiedRed's debug log writes continuously. Judge load on RELEASE
-- ❌ **Audio**: AppleALC never attached. VoodooHDA 3.7.1-alpha with the stock Info.plist also didn't load
-  (`kextstat` had no VoodooHDA). Next try: the `1022:157a` personality
-- ❌ **Touchscreen** (Melfas `1fd2:6102`) and card reader: absent from the USB tree. The hub port `XHC0 PRT8` is
-  marked not connectable; next try marks it connectable. Even then macOS has no driver for a USB multi-touch digitizer
+- ✅ Audio (VoodooHDA): Speaker, Headphones, Microphone (Black Rear), Microphone (Digital)
+- ✅ Genesys hub, touchscreen and card reader enumerate (`XHC0 PRT8` marked connectable)
+- 🟡 High CPU load on the DEBUG EFI: `logd` and UnifiedRed's debug log. Judge load on RELEASE
+- ❌ **Touchscreen** (Melfas `1fd2:6102`): Apple's HID driver attaches to the digitizer interface and nothing
+  happens on touch. macOS does not turn a USB touchscreen into pointer events. The report descriptor has not
+  been captured yet, so a userspace reader can't be written against a known layout
 - ❓ Sleep: untested. The config has UnifiedRed's FCH sleep setup (`SSDT-FCHSLEEP`, no `_PRW` overrides)
 - ❓ Ethernet, brightness: not checked
 

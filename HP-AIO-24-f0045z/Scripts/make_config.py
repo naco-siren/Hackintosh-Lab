@@ -35,8 +35,7 @@ LAYOUT = f"{MACOS}/{WLAN}"
 KNOWN_ISSUES = [
     "Graphics rely on UnifiedRed 0.3.0, an experimental pre-release (expect the odd panic or black screen). "
     "Black screen: add -crnoaccel (display only). -croff disables it.",
-    "Touchscreen (USB HID digitizer 1fd2:6102): no macOS driver.",
-    "Audio (VoodooHDA) not confirmed working yet.",
+    "Touchscreen (USB HID digitizer 1fd2:6102) enumerates; macOS does not turn its reports into pointer events.",
     "Sleep untested.",
 ]
 
