@@ -1,8 +1,8 @@
 # HP All-in-One 24-f0045z — Hackintosh Status
 
 > ## 🧪 Experimental
-> Ventura installs and boots with graphics acceleration and Wi-Fi, but Bluetooth, audio and the touchscreen don't
-> work yet (see [Status](#status)). Graphics rely on [UnifiedRed](https://github.com/CL0utM4N/UnifiedRed) 0.3.0, an
+> Ventura installs and boots with graphics acceleration, Wi-Fi and Bluetooth. Audio and the touchscreen don't work
+> yet (see [Status](#status)). Graphics rely on [UnifiedRed](https://github.com/CL0utM4N/UnifiedRed) 0.3.0, an
 > experimental pre-release.
 
 ## Hardware
@@ -69,7 +69,10 @@ is UnifiedRed's EFI for the ASUS D509BA, which has the same APU and the same FCH
 - **Wi-Fi/BT:** AirportItlwm (needs `SecureBootModel` Default for `IO80211FamilyLegacy`), IntelBluetoothFirmware +
   IntelBTPatcher + BlueToolFixup, and the NVRAM variables `bluetoothInternalControllerInfo` /
   `bluetoothExternalDongleFailed`.
-- **Audio:** VoodooHDA. AppleHDA doesn't start on this AMD controller (AppleALC only patches the Zen ones).
+- **Audio:** VoodooHDA, with an extra personality matching `1022:157a` (the stock kext only matches a controller
+  named `HDAS`; this one is `AZAL`). AppleHDA doesn't start on this AMD controller.
+- **USB:** `XHC0.RHUB.PRT8` is marked not connectable in the DSDT; behind it sit the Genesys hub, the touchscreen
+  and the card reader. The config marks it connectable.
 
 ## Status
 
@@ -78,13 +81,15 @@ Ventura 13, installed on a Fusion Drive (SSD + HDD), 2026-12-19:
 - ✅ Install and boot
 - ✅ Display with Metal acceleration (UnifiedRed)
 - ✅ Wi-Fi (AirportItlwm; shows up as native Wi-Fi in the menu bar)
-- ✅ USB keyboard and mouse
-- 🟡 High CPU load. Cause not known yet; a fresh install also spends its first hours indexing
-- ❌ **Bluetooth**: all three kexts load, nothing works. Next try: the NVRAM variables above
-- ❌ **Audio**: with AppleALC, no audio device at all. Next try: VoodooHDA
-- ❌ **Touchscreen** (Melfas `1fd2:6102`): a USB HID multi-touch digitizer, not I2C. macOS has no driver for those
-- ❓ Sleep: turned off, untested. The config has UnifiedRed's FCH sleep setup (`SSDT-FCHSLEEP`, no `_PRW` overrides)
-- ❓ Ethernet, brightness, webcam, card reader: not checked
+- ✅ USB keyboard and mouse, webcam
+- ✅ Bluetooth (THIRD_PARTY_DONGLE, controller on)
+- 🟡 High CPU load on the DEBUG EFI: `logd` ~55%, and UnifiedRed's debug log writes continuously. Judge load on RELEASE
+- ❌ **Audio**: AppleALC never attached. VoodooHDA 3.7.1-alpha with the stock Info.plist also didn't load
+  (`kextstat` had no VoodooHDA). Next try: the `1022:157a` personality
+- ❌ **Touchscreen** (Melfas `1fd2:6102`) and card reader: absent from the USB tree. The hub port `XHC0 PRT8` is
+  marked not connectable; next try marks it connectable. Even then macOS has no driver for a USB multi-touch digitizer
+- ❓ Sleep: untested. The config has UnifiedRed's FCH sleep setup (`SSDT-FCHSLEEP`, no `_PRW` overrides)
+- ❓ Ethernet, brightness: not checked
 
 [`Scripts/diagnose.sh`](Scripts/diagnose.sh), run on the machine, writes what macOS sees of Bluetooth, audio, the
 touchscreen and the CPU load to one file on the Desktop.

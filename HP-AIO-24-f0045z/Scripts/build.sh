@@ -93,6 +93,23 @@ for flav in "${FLAVOURS[@]}"; do
     [ -d "$z/$path" ] || { echo "missing $path in $RES/Kexts/$zip" >&2; exit 1; }
     cp -R "$z/$path" "$WORK/kexts-$flav/"
   done < <(kext_sources "$flav")
+  # Stock VoodooHDA only claims a controller named HDAS, or AMD HDMI IDs 0xAA00-0xABFF. This machine's codec sits
+  # on 1022:157a named AZAL. Add a personality that matches that PCI ID. InhibitCache: the VoodooHDA notes for AMD.
+  python3 -I -c '
+import plistlib, sys
+path = sys.argv[1]
+info = plistlib.load(open(path, "rb"))
+base = dict(info["IOKitPersonalities"]["VoodooHDA"])
+base.pop("IONameMatch", None)
+base.update({
+    "IOPCIMatch": "0x157a1022",
+    "IOProbeScore": 100000,
+    "InhibitCache": True,
+    "NodesToPatch": [],
+})
+info["IOKitPersonalities"]["VoodooHDA-157a"] = base
+plistlib.dump(info, open(path, "wb"))
+' "$WORK/kexts-$flav/VoodooHDA_BL.kext/Contents/Info.plist"
   xattr -dr com.apple.quarantine "$WORK/kexts-$flav" 2>/dev/null || true
   assemble "$flav" "$OUT/$LAYOUT/$flav" ""
   assemble "$flav" "$OUT/local/$LAYOUT/$flav" "$SMBIOS"

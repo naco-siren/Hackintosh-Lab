@@ -36,7 +36,7 @@ KNOWN_ISSUES = [
     "Graphics rely on UnifiedRed 0.3.0, an experimental pre-release (expect the odd panic or black screen). "
     "Black screen: add -crnoaccel (display only). -croff disables it.",
     "Touchscreen (USB HID digitizer 1fd2:6102): no macOS driver.",
-    "Bluetooth and audio (VoodooHDA) not confirmed working yet.",
+    "Audio (VoodooHDA) not confirmed working yet.",
     "Sleep untested.",
 ]
 
@@ -107,6 +107,12 @@ def main(sample, vanilla, out, flavour, smbios_path=None):
         # Behind the hub (dump lsusb): the Logitech receiver (keyboard + mouse), Intel Bluetooth, the webcam.
         acpi_patch("EHC1 GHUB _UPC: connectable", "47485542085F41445201085F555043120704000AFF0000",
                    "47485542085F41445201085F555043120704010AFF0000", 1),
+        # XHC0.RHUB.PRT8 _UPC starts with Zero (DSDT), so macOS never enumerates that port. Its child devices are
+        # PRT1 and PRT3, the same ports Linux sees on the Genesys hub (dump lsusb: touchscreen on hub port 1, card
+        # reader on hub port 3). Find is PRT8 + _ADR 8 + that _UPC; one match in the DSDT.
+        acpi_patch("XHC0 PRT8 _UPC: connectable (Genesys hub: touchscreen, card reader)",
+                   "50525438085F4144520A08085F555043120704000AFF0000",
+                   "50525438085F4144520A08085F555043120704010AFF0000", 1),
     ]
 
     # ---------------- Booter ----------------
@@ -144,10 +150,12 @@ def main(sample, vanilla, out, flavour, smbios_path=None):
         # Codec ALC236 on the AMD HDA controller 1022:157a (DSDT: PCI0.AZAL, 00:09.2). AppleHDAController only starts
         # on controllers in its own table; AppleALC patches AMD into it for the Zen IDs 1457/1487/15E3 only
         # (Controllers.plist 1.9.8), and with AppleALC + alcid=3 System Information listed no audio device at all.
-        # VoodooHDA drives any HDA controller by PCI class instead. 3.7.1 is the first build with IOAudioFamily
-        # compiled in, so it no longer depends on a family missing from the boot kernel collection (11+) and can be
-        # injected; it is still an alpha. Bundle VoodooHDA_BL.kext, ID org.voodoo.driver.VoodooHDA.
-        kext("VoodooHDA_BL.kext", "Audio: ALC236 on 1022:157a + HDMI 1002:15b3 (VoodooHDA 3.7.1-alpha)"),
+        # VoodooHDA 3.7.1-alpha embeds IOAudioFamily, so OpenCore can inject it (the binary imports no IOAudioFamily
+        # symbols). Bundle VoodooHDA_BL.kext. Its stock personalities don't match this machine: "VoodooHDA" matches
+        # IOName HDAS (ours is AZAL / pci1022,157a) and "VoodooHDA-HDMI" also requires IOPCIMatch 0xAA001002.
+        # build.sh adds a personality with IOPCIMatch 0x157a1022. First boot with the stock plist: kext absent from
+        # kextstat, System Information audio empty (aio-diagnose-20261219-1150).
+        kext("VoodooHDA_BL.kext", "Audio: ALC236 on 1022:157a (VoodooHDA 3.7.1-alpha, IOPCIMatch patched in)"),
         kext("RealtekRTL8111.kext", "Ethernet RTL8111H 10ec:8168 (dump: XID 541)"),
         # The FCH xHCI's interrupts never reach macOS; without this USB runs off a 2 s fallback timer (FCHXHCIFix
         # README). Also attaches FCHHubSleep to the internal hub 0438:7900 for sleep.

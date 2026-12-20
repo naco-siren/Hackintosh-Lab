@@ -26,10 +26,13 @@ sec() { printf '\n===== %s =====\n' "$1"; }
 
   sec "kextstat (third-party + audio/BT/HID families)"
   kextstat 2>/dev/null | grep -v com.apple | sed 1d
+  echo "--- VoodooHDA"
+  kextstat 2>/dev/null | grep -i voodoo || echo "(VoodooHDA not loaded)"
+  ioreg -r -c VoodooHDADevice -w0 2>/dev/null | grep -E '\+-o|IONameMatched|IOPCIMatch' | head
   kextstat 2>/dev/null | grep -i -E 'AppleHDA|IOAudio|Bluetooth|BTPatcher|IOHID|Multitouch' | awk '{print $6, $7}'
 
   sec "USB device tree"
-  ioreg -p IOUSB -w0 2>/dev/null
+  ioreg -p IOUSB -w0 -l 2>/dev/null | grep -E '\+-o |"idVendor"|"idProduct"|"USB Product Name"|"locationID"'
 
   sec "Bluetooth: USB device + firmware state"
   ioreg -l -w0 -r -c IOUSBHostDevice 2>/dev/null \

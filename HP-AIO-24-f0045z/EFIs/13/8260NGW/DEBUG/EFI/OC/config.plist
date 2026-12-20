@@ -8,7 +8,7 @@
 		<array>
 			<string>Graphics rely on UnifiedRed 0.3.0, an experimental pre-release (expect the odd panic or black screen). Black screen: add -crnoaccel (display only). -croff disables it.</string>
 			<string>Touchscreen (USB HID digitizer 1fd2:6102): no macOS driver.</string>
-			<string>Bluetooth and audio (VoodooHDA) not confirmed working yet.</string>
+			<string>Audio (VoodooHDA) not confirmed working yet.</string>
 			<string>Sleep untested.</string>
 		</array>
 		<key>Machine</key>
@@ -203,6 +203,45 @@
 				RFNEVA==
 				</data>
 			</dict>
+			<dict>
+				<key>Base</key>
+				<string></string>
+				<key>BaseSkip</key>
+				<integer>0</integer>
+				<key>Comment</key>
+				<string>XHC0 PRT8 _UPC: connectable (Genesys hub: touchscreen, card reader)</string>
+				<key>Count</key>
+				<integer>1</integer>
+				<key>Enabled</key>
+				<true/>
+				<key>Find</key>
+				<data>
+				UFJUOAhfQURSCggIX1VQQxIHBAAK/wAA
+				</data>
+				<key>Limit</key>
+				<integer>0</integer>
+				<key>Mask</key>
+				<data>
+				</data>
+				<key>OemTableId</key>
+				<data>
+				</data>
+				<key>Replace</key>
+				<data>
+				UFJUOAhfQURSCggIX1VQQxIHBAEK/wAA
+				</data>
+				<key>ReplaceMask</key>
+				<data>
+				</data>
+				<key>Skip</key>
+				<integer>0</integer>
+				<key>TableLength</key>
+				<integer>0</integer>
+				<key>TableSignature</key>
+				<data>
+				RFNEVA==
+				</data>
+			</dict>
 		</array>
 		<key>Quirks</key>
 		<dict>
@@ -371,7 +410,7 @@
 				<key>BundlePath</key>
 				<string>VoodooHDA_BL.kext</string>
 				<key>Comment</key>
-				<string>Audio: ALC236 on 1022:157a + HDMI 1002:15b3 (VoodooHDA 3.7.1-alpha)</string>
+				<string>Audio: ALC236 on 1022:157a (VoodooHDA 3.7.1-alpha, IOPCIMatch patched in)</string>
 				<key>Enabled</key>
 				<true/>
 				<key>ExecutablePath</key>

@@ -131,6 +131,58 @@
 			<key>VoodooHDAVerboseLevel</key>
 			<integer>0</integer>
 		</dict>
+		<key>VoodooHDA-157a</key>
+		<dict>
+			<key>AllowMSI</key>
+			<true/>
+			<key>Boost</key>
+			<integer>1</integer>
+			<key>CFBundleIdentifier</key>
+			<string>org.voodoo.driver.VoodooHDA</string>
+			<key>DisableInputMonitor</key>
+			<true/>
+			<key>IOClass</key>
+			<string>VoodooHDADevice</string>
+			<key>IOPCIMatch</key>
+			<string>0x157a1022</string>
+			<key>IOProbeScore</key>
+			<integer>100000</integer>
+			<key>IOProviderClass</key>
+			<string>IOPCIDevice</string>
+			<key>IOUserClientClass</key>
+			<string>VoodooHDAUserClient</string>
+			<key>InhibitCache</key>
+			<true/>
+			<key>LayoutId</key>
+			<integer>0</integer>
+			<key>MixerValues</key>
+			<dict>
+				<key>PCM</key>
+				<integer>95</integer>
+				<key>Rec</key>
+				<integer>95</integer>
+				<key>iGain</key>
+				<integer>0</integer>
+				<key>iMix</key>
+				<integer>95</integer>
+			</dict>
+			<key>NodesToPatch</key>
+			<array/>
+			<key>Noise</key>
+			<integer>0</integer>
+			<key>Vectorize</key>
+			<true/>
+			<key>VoodooHDAEnableHalfMicVolumeFix</key>
+			<false/>
+			<key>VoodooHDAEnableHalfVolumeFix</key>
+			<false/>
+			<key>VoodooHDAEnableMuteFix</key>
+			<false/>
+			<key>VoodooHDAEnableVolumeChangeFix</key>
+			<false/>
+			<key>VoodooHDAVerboseLevel</key>
+			<integer>0</integer>
+		</dict>
 		<key>VoodooHDA-HDMI</key>
 		<dict>
 			<key>AllowMSI</key>
