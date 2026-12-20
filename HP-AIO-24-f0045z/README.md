@@ -108,8 +108,9 @@ Ventura 13, installed on a Fusion Drive (SSD + HDD), 2026-12-19:
   the pointer. System Settings shows Trackpad once that external device is attached. Turn off Force Click
   if that option is shown. The earlier command-line tools in `Scripts/` remain for dumps. Layout:
   [`Source/touch-descriptor.txt`](Source/touch-descriptor.txt)
+- ✅ Ethernet (RealtekRTL8111)
+- ✅ Brightness (`SSDT-PNLF`)
 - ❓ Sleep: untested. The config has UnifiedRed's FCH sleep setup (`SSDT-FCHSLEEP`, no `_PRW` overrides)
-- ❓ Ethernet, brightness: not checked
 
 [`Scripts/diagnose.sh`](Scripts/diagnose.sh), run on the machine, writes what macOS sees of Bluetooth, audio, the
 touchscreen and the CPU load to one file on the Desktop.
