@@ -71,13 +71,14 @@ assemble() {  # $1 = flavour, $2 = dest dir, $3 = smbios plist or ""
   mkdir -p "$dest/EFI/BOOT" "$dest/EFI/OC"/{ACPI,Drivers,Kexts,Tools,Resources}
   cp "$oc/BOOT/BOOTx64.efi" "$dest/EFI/BOOT/"
   cp "$oc/OC/OpenCore.efi" "$dest/EFI/OC/"
-  for d in OpenRuntime OpenCanopy ResetNvramEntry; do cp "$oc/OC/Drivers/$d.efi" "$dest/EFI/OC/Drivers/"; done
+  for d in OpenRuntime OpenCanopy ResetNvramEntry AudioDxe; do cp "$oc/OC/Drivers/$d.efi" "$dest/EFI/OC/Drivers/"; done
   cp "$OCBIN/Drivers/HfsPlus.efi" "$dest/EFI/OC/Drivers/"
   cp "$oc/OC/Tools/OpenShell.efi" "$dest/EFI/OC/Tools/"
   cp "$WORK/acpi/"*.aml "$dest/EFI/OC/ACPI/"
   cp -R "$kx/"*.kext "$dest/EFI/OC/Kexts/"
-  # OpenCanopy assets from OcBinaryData (no Audio: no picker chime on this machine)
+  # OpenCanopy assets from OcBinaryData; Audio = only the 16-bit wav chime (no mp3s, see make_config.py)
   cp -R "$OCBIN/Resources/"{Font,Image,Label} "$dest/EFI/OC/Resources/"
+  cp -R "$SRC/Resources/Audio" "$dest/EFI/OC/Resources/"
   python3 -I "$HERE/make_config.py" "$WORK/oc-rel/Docs/Sample.plist" "$AMD_VANILLA" "$dest/EFI/OC/config.plist" \
       "$(echo "$flav" | tr A-Z a-z)" ${smb:+"$smb"}
   find "$dest" -name .DS_Store -delete

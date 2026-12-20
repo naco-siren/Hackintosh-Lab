@@ -70,7 +70,8 @@ is UnifiedRed's EFI for the ASUS D509BA, which has the same APU and the same FCH
   IntelBTPatcher + BlueToolFixup, and the NVRAM variables `bluetoothInternalControllerInfo` /
   `bluetoothExternalDongleFailed`.
 - **Audio:** VoodooHDA, with an extra personality matching `1022:157a` (the stock kext only matches a controller
-  named `HDAS`; this one is `AZAL`). AppleHDA doesn't start on this AMD controller.
+  named `HDAS`; this one is `AZAL`). AppleHDA doesn't start on this AMD controller. The boot chime is OpenCore
+  `AudioDxe` on that same controller, `PciRoot(0x0)/Pci(0x9,0x2)`, playing the 16-bit WAV in `Source/Resources/Audio`.
 - **USB:** `XHC0.RHUB.PRT8` is marked not connectable in the DSDT; behind it sit the Genesys hub, the touchscreen
   and the card reader. The config marks it connectable.
 
@@ -85,6 +86,7 @@ Ventura 13, installed on a Fusion Drive (SSD + HDD), 2026-12-19:
 - ✅ Bluetooth (THIRD_PARTY_DONGLE, controller on)
 - ✅ Audio (VoodooHDA): Speaker, Headphones, Microphone (Black Rear), Microphone (Digital)
 - ✅ Genesys hub, touchscreen and card reader enumerate (`XHC0 PRT8` marked connectable)
+- ✅ Boot chime, heard on 2026-12-20
 - 🟡 High CPU load on the DEBUG EFI: `logd` and UnifiedRed's debug log. Judge load on RELEASE
 - ✅ **Touchscreen** (Melfas `1fd2:6102`): `MelfasTrackpad.kext` matches the panel and reads report `0x10`
   (1 to 5 contacts, X/Y 0..4095). One finger is an absolute pointer: tap, drag, double-click, 1:1 with

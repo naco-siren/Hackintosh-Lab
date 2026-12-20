@@ -265,7 +265,17 @@ def main(sample, vanilla, out, flavour, smbios_path=None):
         drv("HfsPlus.efi", "HFS+ (installer USB + Recovery)"),
         drv("OpenCanopy.efi", "GUI picker"),
         drv("ResetNvramEntry.efi", "Reset NVRAM picker entry"),
+        drv("AudioDxe.efi", "Boot chime via HDA (ALC236 on 1022:157a)"),
     ]
+    # Boot chime, same recipe as the other machines. The WAV is pre-decoded 16-bit PCM: some codecs reject the
+    # 32-bit float PCM from OpenCore's MP3 decoder. The analog codec is on the AMD HDA controller 1022:157a,
+    # PciRoot(0x0)/Pci(0x9,0x2) (Source/SysReport-20261219/PCIInfo.txt). The GPU's HDMI audio is a different
+    # device, Pci(0x1,0x1), and is not the speaker path.
+    u["Audio"].update({
+        "AudioSupport": True, "AudioDevice": "PciRoot(0x0)/Pci(0x9,0x2)", "AudioCodec": 0,
+        "AudioOutMask": -1,          # every output AudioDxe finds on that controller
+        "PlayChime": "Enabled", "SetupDelay": 0,
+    })
     # Fusion Drive (SSD + HDD, both on the FCH SATA controller). JumpStart loaded apfs.efi, then connected it to one
     # tier's partition only ("OCJS: Connecting normally with disconnection APFS driver on handle ..."); the other tier
     # was connected before apfs.efi existed, so the container never assembled: no APFS volume in "Adding fs", no

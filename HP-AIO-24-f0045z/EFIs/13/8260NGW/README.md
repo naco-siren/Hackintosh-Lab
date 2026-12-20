@@ -4,7 +4,7 @@ This EFI is for the **HP All-in-One 24-f0045z** (AMD A9-9425) with its stock **I
 
 ## 1. 🧪 Experimental
 
-Ventura installs and boots with graphics acceleration, Wi-Fi, Bluetooth and audio. **The touchscreen is driven by `MelfasTrackpad.kext` in this EFI**; see the machine [README](../../../README.md). Quit `MelfasTouch` if that older app is still installed.
+Ventura installs and boots with graphics acceleration, Wi-Fi, Bluetooth and audio. The OpenCore picker plays the boot chime. **The touchscreen is driven by `MelfasTrackpad.kext` in this EFI**; see the machine [README](../../../README.md). Quit `MelfasTouch` if that older app is still installed.
 
 The graphics depend on [UnifiedRed](https://github.com/CL0utM4N/UnifiedRed) 0.3.0, an experimental pre-release driver. Expect the odd black screen or crash. If you get a black screen, add `-crnoaccel` to `boot-args`: you get a picture without graphics acceleration.
 
