@@ -25,3 +25,13 @@ Feature 0x44: 256-byte vendor certification report, usage page 0xFF00 usage 0xC5
 Feature 0x07: input mode + device index.
 
 Interface 1 is vendor-defined (usage page 0xFF00), 64-byte reports, not touch data.
+
+Live reports, Ventura, Scripts/touch-dump, 2026-12-19, 377 reports:
+  get feature 0x44 succeeded (257 bytes), set feature 0x07 succeeded, feature 0x08 returned 10.
+  Every input report was 34 bytes and started with 0x10.
+  1 through 5 contacts arrived. Contact IDs 0..4. Tip switch is 0 or 1; the other bits of that byte stayed 0.
+  Contact count counts occupied slots, including a finger whose tip switch just went to 0. Use the tip bit.
+  On lift, remaining contacts shift toward slot 0.
+  X and Y tracked the finger. Origin is top-left: a swipe to the top edge reached Y=1. This session's
+  samples stayed inside X 1111..3138 and Y 1..3763; the edges of X were not touched.
+  Scan time advanced by 160 on almost every report.

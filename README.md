@@ -7,7 +7,7 @@ OpenCore EFIs for specific machines. **Every EFI here is built for one machine *
 | HP EliteBook 840 G5 | Broadcom **BCM94352Z** (`14e4:43b1`) — not the stock Intel 8265 | 11 Big Sur | [`HP-Elitebook-840-G5/EFIs/11/BCM94352z/`](HP-Elitebook-840-G5/EFIs/11/BCM94352z/) | Big Sur is EOL |
 | HP EliteBook 840 G5 | Broadcom **BCM94352Z** (`14e4:43b1`) — not the stock Intel 8265 | 12 Monterey, 13 Ventura | [`HP-Elitebook-840-G5/EFIs/12/BCM94352z/`](HP-Elitebook-840-G5/EFIs/12/BCM94352z/) | — |
 | HP ProDesk 600 G3 DM | Apple **BCM943224PCIEBT2** (`14e4:4353`) | 13 Ventura | [`HP-ProDesk-600-G3/EFIs/13/BCM943224PCIEBT2/`](HP-ProDesk-600-G3/EFIs/13/BCM943224PCIEBT2/) | 🛑 **Sleep broken**: waking with a DP monitor attached freezes the machine. Disable sleep. |
-| HP All-in-One 24-f0045z | Intel **8260NGW** (`8086:24f3`), stock | 13 Ventura | [`HP-AIO-24-f0045z/EFIs/13/8260NGW/`](HP-AIO-24-f0045z/EFIs/13/8260NGW/) | 🧪 **Experimental**: the touchscreen enumerates but does not respond. Graphics use the experimental UnifiedRed driver. |
+| HP All-in-One 24-f0045z | Intel **8260NGW** (`8086:24f3`), stock | 13 Ventura | [`HP-AIO-24-f0045z/EFIs/13/8260NGW/`](HP-AIO-24-f0045z/EFIs/13/8260NGW/) | 🧪 **Experimental**: the touchscreen needs `MelfasTrackpad.kext` and the `MelfasTouch` app. Graphics use the experimental UnifiedRed driver. |
 
 Before you use any of them:
 

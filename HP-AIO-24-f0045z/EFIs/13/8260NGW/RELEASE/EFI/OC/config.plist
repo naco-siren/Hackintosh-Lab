@@ -7,7 +7,7 @@
 		<key>KnownIssues</key>
 		<array>
 			<string>Graphics rely on UnifiedRed 0.3.0, an experimental pre-release (expect the odd panic or black screen). Black screen: add -crnoaccel (display only). -croff disables it.</string>
-			<string>Touchscreen (USB HID digitizer 1fd2:6102) enumerates; macOS does not turn its reports into pointer events.</string>
+			<string>Touchscreen needs MelfasTrackpad.kext plus the MelfasTouch menu bar app. One finger is an absolute pointer; two or more fingers are a Magic Trackpad 2, so the standard gestures come from macOS.</string>
 			<string>Sleep untested.</string>
 		</array>
 		<key>Machine</key>
@@ -522,6 +522,24 @@
 				<true/>
 				<key>ExecutablePath</key>
 				<string>Contents/MacOS/IntelBTPatcher</string>
+				<key>MaxKernel</key>
+				<string></string>
+				<key>MinKernel</key>
+				<string></string>
+				<key>PlistPath</key>
+				<string>Contents/Info.plist</string>
+			</dict>
+			<dict>
+				<key>Arch</key>
+				<string>Any</string>
+				<key>BundlePath</key>
+				<string>MelfasTrackpad.kext</string>
+				<key>Comment</key>
+				<string>Touchscreen multi-touch as Magic Trackpad 2</string>
+				<key>Enabled</key>
+				<true/>
+				<key>ExecutablePath</key>
+				<string>Contents/MacOS/MelfasTrackpad</string>
 				<key>MaxKernel</key>
 				<string></string>
 				<key>MinKernel</key>

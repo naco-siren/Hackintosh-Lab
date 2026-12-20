@@ -1,8 +1,8 @@
 # HP All-in-One 24-f0045z — Hackintosh Status
 
 > ## 🧪 Experimental
-> Ventura installs and boots with graphics acceleration, Wi-Fi, Bluetooth and audio. The touchscreen enumerates
-> but does nothing when touched (see [Status](#status)). Graphics rely on
+> Ventura installs and boots with graphics acceleration, Wi-Fi, Bluetooth and audio. The touchscreen needs
+> `MelfasTrackpad.kext` in the EFI and the menu bar app `MelfasTouch` (see [Status](#status)). Graphics rely on
 > [UnifiedRed](https://github.com/CL0utM4N/UnifiedRed) 0.3.0, an experimental pre-release.
 
 ## Hardware
@@ -86,9 +86,13 @@ Ventura 13, installed on a Fusion Drive (SSD + HDD), 2026-12-19:
 - ✅ Audio (VoodooHDA): Speaker, Headphones, Microphone (Black Rear), Microphone (Digital)
 - ✅ Genesys hub, touchscreen and card reader enumerate (`XHC0 PRT8` marked connectable)
 - 🟡 High CPU load on the DEBUG EFI: `logd` and UnifiedRed's debug log. Judge load on RELEASE
-- ❌ **Touchscreen** (Melfas `1fd2:6102`): Apple's HID driver attaches to the digitizer interface and nothing
-  happens on touch. macOS does not turn a USB touchscreen into pointer events. The report descriptor has not
-  been captured yet, so a userspace reader can't be written against a known layout
+- 🟡 **Touchscreen** (Melfas `1fd2:6102`): the panel sends report `0x10` (1 to 5 contacts, X/Y 0..4095).
+  One finger is an absolute pointer: tap, drag, double-click. Two or more fingers are forwarded to
+  `MelfasTrackpad.kext`, which publishes a Magic Trackpad 2, so macOS runs the standard Trackpad gestures
+  (natural scrolling, secondary click, pinch, rotate, Mission Control, and the rest). Boot the EFI that
+  contains the kext, then run [`Touch/build/MelfasTouch.app`](Touch/). The Trackpad pane appears once the
+  virtual device is attached. Turn off Force Click if that option is shown. The earlier command-line tools
+  in `Scripts/` remain for dumps. Layout: [`Source/touch-descriptor.txt`](Source/touch-descriptor.txt)
 - ❓ Sleep: untested. The config has UnifiedRed's FCH sleep setup (`SSDT-FCHSLEEP`, no `_PRW` overrides)
 - ❓ Ethernet, brightness: not checked
 
@@ -123,6 +127,7 @@ HP-AIO-24-f0045z/
 │   │   └── RELEASE/EFI/
 │   └── local/               ← your EFIs with SMBIOS (gitignored)
 ├── Source/                  ← hand-made SSDT (ACPI/), Linux dump, OpenCore SysReport (ACPI tables, PCI)
-└── Scripts/                 ← build.sh + make_config.py (config generator, every choice commented), gen_smbios.py,
-                               diagnose.sh (run on the machine)
+├── Scripts/                 ← build.sh + make_config.py (config generator, every choice commented), gen_smbios.py,
+│                              diagnose.sh, touch-dump, touch-mouse (run on the machine)
+└── Touch/                   ← MelfasTouch menu bar app and MelfasTrackpad.kext; `Scripts/build.sh` builds the kext into the EFI
 ```

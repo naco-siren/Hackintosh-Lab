@@ -1,3 +1,7 @@
 # SMBIOS identity + EFIs carrying it: never commit
 Source/smbios.local.plist
 EFIs/local/
+
+# Local builds of the touch app and the trackpad kext
+Touch/build/
+Touch/Kext/build/

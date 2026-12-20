@@ -63,6 +63,10 @@ sec() { printf '\n===== %s =====\n' "$1"; }
     | grep -E '^\s*\+-o |"VendorID"|"ProductID"|"PrimaryUsagePage"|"PrimaryUsage"|"ReportDescriptor"' \
     | grep -A6 -E '"VendorID" = 8146' || echo "(no IOHIDInterface for VID 0x1fd2)"
   ioreg -l -w0 2>/dev/null | grep -B2 -A12 -E '"VendorID" = 8146' | grep -E '\+-o|"IOClass"|"DeviceUsagePairs"' | head -20
+  echo "--- MelfasTrackpad"
+  kextstat 2>/dev/null | grep -i MelfasTrackpad || echo "(MelfasTrackpad not loaded)"
+  ioreg -l -w0 -r -c MelfasTrackpad 2>/dev/null | grep -E '\+-o|IOClass' | head
+  ioreg -l -w0 2>/dev/null | grep -E '"Product" = "Magic Trackpad 2"|"ProductID" = 641' | head
 
   sec "CPU load"
   top -l 2 -s 3 -o cpu -n 15 -stats pid,command,cpu,time,threads 2>/dev/null | tail -18

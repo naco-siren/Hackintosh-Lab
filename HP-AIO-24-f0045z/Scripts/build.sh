@@ -51,7 +51,8 @@ EOF
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-echo "== common: OC Docs/ocvalidate, OcBinaryData, FCHXHCIFix SSDTs"
+echo "== common: OC Docs/ocvalidate, OcBinaryData, FCHXHCIFix SSDTs, MelfasTrackpad"
+bash "$ROOT/Touch/Kext/build.sh"
 mkdir -p "$WORK/oc-rel" "$WORK/ocbin" "$WORK/acpi"
 unzip -q "$RES/OpenCore/OpenCore-$OC_VER-RELEASE.zip" 'Docs/*' 'Utilities/ocvalidate/*' -d "$WORK/oc-rel"
 unzip -q "$RES/OcBinaryData/OcBinaryData-master.zip" -d "$WORK/ocbin"
@@ -110,6 +111,7 @@ base.update({
 info["IOKitPersonalities"]["VoodooHDA-157a"] = base
 plistlib.dump(info, open(path, "wb"))
 ' "$WORK/kexts-$flav/VoodooHDA_BL.kext/Contents/Info.plist"
+  cp -R "$ROOT/Touch/Kext/build/MelfasTrackpad.kext" "$WORK/kexts-$flav/"
   xattr -dr com.apple.quarantine "$WORK/kexts-$flav" 2>/dev/null || true
   assemble "$flav" "$OUT/$LAYOUT/$flav" ""
   assemble "$flav" "$OUT/local/$LAYOUT/$flav" "$SMBIOS"
