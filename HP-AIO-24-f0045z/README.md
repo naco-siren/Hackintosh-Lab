@@ -21,6 +21,8 @@
 | Input | No PS/2: USB keyboard and mouse only |
 | SMBIOS | `iMac19,1` |
 
+**HP All-in-One 24 is a product line, and this EFI matches one dump of it.** The dumped machine is SKU `X6C10AA`, product `24-f0xx`, board **8430**, AMD **A9-9425**, iGPU `1002:98e4`. The same 24-f generation also shipped Intel boards, including 24-f0000 with an i5-8250U and 24-f0049 with an i5-9400T. Later 24-inch models — 24-df, 24-dp, 24-cb, 24-ck — are Ryzen or newer Intel. Use this EFI only when the CPU, board, and iGPU match.
+
 Linux probe dump (lspci/lsusb/dmesg/dmidecode; serials redacted) in
 [`Source/dump-20261219-0958/`](Source/dump-20261219-0958/). The ACPI tables (minus `MSDM`, which holds the Windows
 product key) and PCI info come from OpenCore's SysReport: [`Source/SysReport-20261219/`](Source/SysReport-20261219/).
