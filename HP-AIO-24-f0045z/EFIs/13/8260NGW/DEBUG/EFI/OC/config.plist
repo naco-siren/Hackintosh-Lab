@@ -15,7 +15,7 @@
 		<key>Readme</key>
 		<string>HP-AIO-24-f0045z/README.md</string>
 		<key>WLAN</key>
-		<string>Intel Dual Band Wireless-AC 8260 (8260NGW): Wi-Fi PCIe 8086:24f3 + USB Bluetooth 8087:0a2b</string>
+		<string>Intel Dual Band Wireless-AC 8260 (8260NGW): Wi-Fi PCIe 8086:24f3 + USB Bluetooth 8087:0a2b; not the stock RTL8821CE</string>
 		<key>WLAN-coupled</key>
 		<array>
 			<string>Kernel/Add: AirportItlwm.kext</string>

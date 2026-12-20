@@ -1,6 +1,6 @@
 # ⚠️ Read this before you copy this EFI
 
-This EFI is for the **HP All-in-One 24-f0045z** (AMD A9-9425) with its stock **Intel 8260NGW** Wi-Fi/Bluetooth card, on **macOS 13 Ventura**.
+This EFI is for the **HP All-in-One 24-f0045z** (AMD A9-9425) with its **Intel 8260NGW** Wi-Fi/Bluetooth card — not the stock RTL8821CE — on **macOS 13 Ventura**.
 
 ## 1. 🧪 Experimental
 
@@ -10,7 +10,7 @@ The graphics depend on [UnifiedRed](https://github.com/CL0utM4N/UnifiedRed) 0.3.
 
 ## 2. It only works with this Wi-Fi card
 
-Wi-Fi and Bluetooth are set up for the Intel 8260 (PCI ID `8086:24f3`, Bluetooth `8087:0a2b`). The Wi-Fi driver is built for Ventura only, so the same EFI gives no Wi-Fi on another macOS version. To change either, edit the config entries tagged `[WLAN]`; see the machine [README](../../../README.md).
+Wi-Fi and Bluetooth are set up for the Intel 8260 (PCI ID `8086:24f3`, Bluetooth `8087:0a2b`), not the stock RTL8821CE. The Wi-Fi driver is built for Ventura only, so the same EFI gives no Wi-Fi on another macOS version. To change either, edit the config entries tagged `[WLAN]`; see the machine [README](../../../README.md).
 
 ## 3. Add your own serial numbers first
 

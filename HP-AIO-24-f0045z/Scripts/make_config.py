@@ -22,7 +22,7 @@ import sys
 MACHINE = "HP All-in-One 24-f0045z (board 8430; AMD A9-9425 Stoney Ridge, Radeon R5 1002:98e4)"
 MACOS = "13"
 WLAN = "8260NGW"
-WLAN_DESC = "Intel Dual Band Wireless-AC 8260 (8260NGW): Wi-Fi PCIe 8086:24f3 + USB Bluetooth 8087:0a2b"
+WLAN_DESC = "Intel Dual Band Wireless-AC 8260 (8260NGW): Wi-Fi PCIe 8086:24f3 + USB Bluetooth 8087:0a2b; not the stock RTL8821CE"
 WLAN_BOOT_ARGS = []
 # Intel Bluetooth on Ventura: with all three kexts loaded, Bluetooth did nothing on the first boot. These NVRAM
 # variables are the fix reported for that on Ventura (IntelBluetoothFirmware issues #438/#441: bluetoothd then accepts

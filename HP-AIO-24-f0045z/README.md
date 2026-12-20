@@ -14,7 +14,7 @@
 | iGPU | AMD **Radeon R5** `1002:98e4` rev `0xDA` at `00:01.0`, 512 MB carve-out; built-in eDP panel |
 | RAM | 2 × 4 GB DDR4 (runs at 1866 MT/s) |
 | Ethernet | Realtek **RTL8111H** `10ec:8168` (RealtekRTL8111) |
-| WLAN | **Intel 8260NGW**: PCIe Wi-Fi `8086:24f3` + USB Bluetooth `8087:0a2b`. **The EFIs below are tied to this card.** |
+| WLAN | **Intel 8260NGW**: PCIe Wi-Fi `8086:24f3` + USB Bluetooth `8087:0a2b` — not the stock RTL8821CE. **The EFIs below are tied to this card.** |
 | Storage | 64 GB SATA SSD (PSSBN064GA27MC1) + 1 TB SATA HDD (ST1000DM003) |
 | Audio | Realtek **ALC236** on the AMD HDA controller `1022:157a` |
 | USB | FCH xHCI `1022:7914`: 4 USB 3 root ports, and a Genesys hub on its USB 2 side (USB touchscreen, card reader). EHCI `1022:7908`: the internal hub `0438:7900` (Logitech receiver, Bluetooth, webcam) |
