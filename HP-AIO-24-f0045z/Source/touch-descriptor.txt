@@ -1,0 +1,27 @@
+Melfas LGD AIT Touch Controller, USB 1fd2:6102, interface 0.
+Captured on the HP AIO under Ventura, ioreg IOHIDInterface, 2026-12-19.
+MaxInputReportSize 34.
+
+050d0904a1018510050d0922a10209421500250175019501810295078103
+7508095195018102050126ff0f7510550e65110930350046961495018102
+46950b09318102c0
+(the finger collection above repeats 5 times)
+050d0954257f950175088102
+050d550c66011047ffff000027ffff00007510950109568102
+85080955750895012502b102
+85440600ff09c5150026ff007508960001b102c0
+050d090ea10185070922a100095209531500250a75089502b102c0c0
+
+Input report 0x10, 34 bytes:
+  [0]     report ID
+  [1..30] 5 contacts, 6 bytes each: tip switch bit 0, contact ID, X u16 LE, Y u16 LE
+          X and Y logical 0..4095; physical max 5270 x 2965
+  [31]    contact count
+  [32..33] scan time u16 LE
+Contact ID is a normal variable field (the constant-field quirk of some LG Melfas panels is absent).
+
+Feature 0x08: contact count maximum (descriptor logical max 2, which disagrees with the 5 finger collections).
+Feature 0x44: 256-byte vendor certification report, usage page 0xFF00 usage 0xC5.
+Feature 0x07: input mode + device index.
+
+Interface 1 is vendor-defined (usage page 0xFF00), 64-byte reports, not touch data.
