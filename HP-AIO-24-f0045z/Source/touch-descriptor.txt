@@ -15,7 +15,8 @@ MaxInputReportSize 34.
 Input report 0x10, 34 bytes:
   [0]     report ID
   [1..30] 5 contacts, 6 bytes each: tip switch bit 0, contact ID, X u16 LE, Y u16 LE
-          X and Y logical 0..4095; physical max 5270 x 2965
+          X and Y logical 0..4095; physical max 5270 x 2965.
+          Unit exponent -2, unit centimeter, so physical units are 0.1 mm: the panel is 527.0 x 296.5 mm.
   [31]    contact count
   [32..33] scan time u16 LE
 Contact ID is a normal variable field (the constant-field quirk of some LG Melfas panels is absent).

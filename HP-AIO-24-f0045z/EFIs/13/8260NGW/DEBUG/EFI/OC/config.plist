@@ -7,7 +7,7 @@
 		<key>KnownIssues</key>
 		<array>
 			<string>Graphics rely on UnifiedRed 0.3.0, an experimental pre-release (expect the odd panic or black screen). Black screen: add -crnoaccel (display only). -croff disables it.</string>
-			<string>Touchscreen needs MelfasTrackpad.kext plus the MelfasTouch menu bar app. One finger is an absolute pointer; two or more fingers are a Magic Trackpad 2, so the standard gestures come from macOS.</string>
+			<string>Touchscreen is driven by MelfasTrackpad.kext alone. One finger is an absolute pointer; two or more fingers are a Magic Trackpad 2, so the standard gestures come from macOS. Quit MelfasTouch if it is still installed.</string>
 			<string>Sleep untested.</string>
 		</array>
 		<key>Machine</key>
@@ -535,7 +535,7 @@
 				<key>BundlePath</key>
 				<string>MelfasTrackpad.kext</string>
 				<key>Comment</key>
-				<string>Touchscreen multi-touch as Magic Trackpad 2</string>
+				<string>Touchscreen: absolute pointer and Magic Trackpad 2</string>
 				<key>Enabled</key>
 				<true/>
 				<key>ExecutablePath</key>

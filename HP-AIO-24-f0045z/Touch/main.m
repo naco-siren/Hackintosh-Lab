@@ -87,7 +87,7 @@ static void statusChanged(const char *status) {
 
 - (void)openTrackpad:(id)sender {
     (void)sender;
-    NSURL *url = [NSURL URLWithString:@"x-apple.systempreferences:com.apple.preference.trackpad"];
+    NSURL *url = [NSURL URLWithString:@"x-apple.systempreferences:com.apple.Trackpad-Settings.extension"];
     [NSWorkspace.sharedWorkspace openURL:url];
 }
 

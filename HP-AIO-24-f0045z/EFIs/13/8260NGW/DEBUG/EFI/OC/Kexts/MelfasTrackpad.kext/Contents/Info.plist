@@ -30,14 +30,14 @@
 			<string>local.hacktinosh.MelfasTrackpad</string>
 			<key>IOClass</key>
 			<string>MelfasTrackpad</string>
-			<key>IOMatchCategory</key>
-			<string>MelfasTrackpad</string>
 			<key>IOProviderClass</key>
-			<string>IOResources</string>
-			<key>IOResourceMatch</key>
-			<string>IOKit</string>
-			<key>IOUserClientClass</key>
-			<string>MelfasTrackpadUserClient</string>
+			<string>IOHIDInterface</string>
+			<key>VendorID</key>
+			<integer>8146</integer>
+			<key>ProductID</key>
+			<integer>24834</integer>
+			<key>IOProbeScore</key>
+			<integer>60000</integer>
 		</dict>
 	</dict>
 	<key>OSBundleLibraries</key>
@@ -50,6 +50,8 @@
 		<string>14.0</string>
 		<key>com.apple.kpi.mach</key>
 		<string>13.0</string>
+		<key>com.apple.kpi.private</key>
+		<string>15.0.0</string>
 	</dict>
 	<key>OSBundleRequired</key>
 	<string>Root</string>

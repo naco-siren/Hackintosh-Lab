@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build MelfasTrackpad.kext, the virtual Magic Trackpad 2.
+# Build MelfasTrackpad.kext: read the Melfas panel, publish the pointer and the Magic Trackpad 2.
 # Output: Touch/Kext/build/MelfasTrackpad.kext
 set -euo pipefail
 cd "$(dirname "$0")"

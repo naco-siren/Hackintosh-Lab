@@ -4,7 +4,7 @@
  * The report descriptor (ioreg IOHIDInterface, 405 bytes) says input report 0x10 is 34 bytes:
  *   [0]      report ID 0x10
  *   [1..30]  5 contacts x 6 bytes: tip switch (bit 0) + 7 pad bits, contact ID, X u16 LE, Y u16 LE
- *            X/Y logical 0..4095; physical 5270 x 2965 (0.01 mm units, a 24" 16:9 panel)
+ *            X/Y logical 0..4095; physical 5270 x 2965 at 0.1 mm (unit cm, exponent -2), a 24" 16:9 panel
  *   [31]     contact count
  *   [32..33] scan time u16 LE
  * Feature report 0x44 (vendor page 0xFF00, usage 0xC5, 256 bytes) is the Windows digitizer

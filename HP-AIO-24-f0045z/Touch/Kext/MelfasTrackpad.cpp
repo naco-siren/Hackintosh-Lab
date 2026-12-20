@@ -1,9 +1,13 @@
 /*
- * MelfasTrackpad: publish a Magic Trackpad 2 so macOS runs its own gesture engine.
+ * MelfasTrackpad: read the Melfas panel and publish the pointer and the trackpad.
  *
- * The report descriptor, feature reports, finger packet, and product identity follow
- * acidanthera/VoodooInput's simulator (MacBookAir10,1 id 0x0281 on Monterey and later).
- * MelfasTouch keeps one-finger absolute pointing and sends two or more contacts here.
+ * The driver matches the touch IOHIDInterface (USB 1fd2:6102, report 0x10).
+ * One finger is an absolute HID pointer. Two or more fingers go to a virtual
+ * Magic Trackpad 2 so macOS runs its own gesture engine.
+ * The report descriptor, feature reports, and finger packet follow acidanthera/VoodooInput.
+ * Product 0x0265 is the USB Magic Trackpad 2, which an iMac treats as an external trackpad.
+ * Multi-finger contacts are offset to the gesture centroid and scaled 1 mm on the glass
+ * to 1 mm on the Magic Trackpad sensor.
  */
 #include "MelfasTrackpadShared.h"
 
@@ -11,18 +15,40 @@
 #include <IOKit/IOLib.h>
 #include <IOKit/IOLocks.h>
 #include <IOKit/IOService.h>
-#include <IOKit/IOUserClient.h>
 #include <IOKit/hid/IOHIDDevice.h>
+#include <IOKit/hid/IOHIDInterface.h>
 #include <IOKit/hid/IOHIDUsageTables.h>
 #include <kern/clock.h>
+#include <kern/thread_call.h>
 #include <libkern/c++/OSData.h>
+#include <libkern/c++/OSNumber.h>
 #include <string.h>
 
 #define MT2_MAX_X 8134
 #define MT2_MAX_Y 5206
+/* Magic Trackpad 2 sensor surface, 0.01 mm. Same values VoodooInput puts in report 0xD9. */
+#define MT2_PHYS_X 15600
+#define MT2_PHYS_Y 11040
 #define PANEL_MAX 4095
-#define PANEL_PHYS_X 5270
-#define PANEL_PHYS_Y 2965
+/* HP AIO panel. The HID descriptor says physical max 5270 x 2965 with unit exponent -2
+ * and unit centimeter, so those numbers are 0.01 cm = 0.1 mm. In the 0.01 mm units used
+ * by the Magic Trackpad report, the panel is 52700 x 29650. */
+#define PANEL_PHYS_X 52700
+#define PANEL_PHYS_Y 29650
+/* Built-in panel. The 8 px drag slop from the old userspace driver is measured on this display. */
+#define SCREEN_W 1920
+#define SCREEN_H 1080
+#define CHORD_MS 80
+#define DRAG_PX 8
+/* 8 mm, in 0.01 mm. Panel logical units are not square: 4095 covers 527.0 mm
+ * in X and 296.5 mm in Y. A two-finger tap that stays inside this radius is
+ * reported at the landing points, so macOS sees a tap and not a short scroll. */
+#define TAP_SLOP_001MM 800
+#define PANEL_REPORT_ID 0x10
+#define PANEL_REPORT_LEN 34
+/* Magic Trackpad 2 USB. TrackpadEmbedded is false, so an iMac shows Trackpad settings.
+ * 0x0281 is the MacBookAir10,1 built-in pad and stays hidden on this SMBIOS. */
+#define MT2_USB_PRODUCT 0x0265
 
 #define MT2_TOUCH_STATE_BIT_TRANSITION 0x1
 #define MT2_TOUCH_STATE_BIT_NEAR (0x1 << 1)
@@ -114,6 +140,7 @@ public:
 
     IOReturn submitFrame(const MelfasTrackpadFrame *frame);
     void releaseContacts();
+    bool tapClickPoint(uint16_t *x, uint16_t *y);
 
 private:
     bool ready;
@@ -124,12 +151,65 @@ private:
     OSData *pending_get;
     bool touch_active[15];
     SavedContact saved[MELFAS_TRACKPAD_MAX_CONTACTS];
+    bool anchored;
+    int32_t anchor_x;
+    int32_t anchor_y;
+    bool tap_hold;
+    bool tap_moved;
+    int tap_peak;
+    SavedContact tap_origin[MELFAS_TRACKPAD_MAX_CONTACTS];
 
     uint64_t nowMs() const;
+    void holdTap(MelfasTrackpadContact *live, int live_count);
     void stamp(uint64_t ms);
     void sendReport(vm_size_t length);
     void emitLift(vm_size_t finger_bytes, uint64_t ms);
     static uint8_t fingerType(int index, int count);
+    static int32_t clampi(int32_t value, int32_t lo, int32_t hi);
+    void mapToTrackpad(uint16_t x, uint16_t y, int32_t *scaled_x, int32_t *scaled_y) const;
+};
+
+/* Absolute pointer. Logical 0..4095 matches the panel, and macOS maps that range onto the display. */
+static const unsigned char pointer_descriptor[] = {
+    0x05, 0x01, 0x09, 0x02, 0xa1, 0x01, 0x09, 0x01, 0xa1, 0x00,
+    0x05, 0x09, 0x19, 0x01, 0x29, 0x03, 0x15, 0x00, 0x25, 0x01,
+    0x95, 0x03, 0x75, 0x01, 0x81, 0x02, 0x95, 0x01, 0x75, 0x05, 0x81, 0x01,
+    0x05, 0x01, 0x09, 0x30, 0x09, 0x31, 0x15, 0x00, 0x26, 0xff, 0x0f,
+    0x75, 0x10, 0x95, 0x02, 0x81, 0x02,
+    0xc0, 0xc0
+};
+
+struct __attribute__((__packed__)) PointerReport {
+    UInt8 buttons;
+    UInt16 x;
+    UInt16 y;
+};
+
+class MelfasPointerDevice : public IOHIDDevice {
+    OSDeclareDefaultStructors(MelfasPointerDevice);
+
+public:
+    virtual bool handleStart(IOService *provider) override;
+    virtual void handleStop(IOService *provider) override;
+    virtual IOReturn newReportDescriptor(IOMemoryDescriptor **descriptor) const override;
+    virtual IOReturn getReport(IOMemoryDescriptor *report, IOHIDReportType reportType, IOOptionBits options) override;
+
+    virtual OSNumber *newVendorIDNumber() const override;
+    virtual OSNumber *newProductIDNumber() const override;
+    virtual OSString *newTransportString() const override;
+    virtual OSString *newManufacturerString() const override;
+    virtual OSNumber *newPrimaryUsageNumber() const override;
+    virtual OSNumber *newPrimaryUsagePageNumber() const override;
+    virtual OSString *newProductString() const override;
+    virtual OSString *newSerialNumberString() const override;
+    virtual OSNumber *newLocationIDNumber() const override;
+
+    void post(uint16_t x, uint16_t y, bool down);
+
+private:
+    bool ready;
+    IOBufferMemoryDescriptor *input_report_buffer;
+    PointerReport *input_report;
 };
 
 class MelfasTrackpad : public IOService {
@@ -139,38 +219,48 @@ public:
     virtual bool start(IOService *provider) override;
     virtual void stop(IOService *provider) override;
 
-    IOReturn submitFrame(const MelfasTrackpadFrame *frame);
-    void releaseContacts();
-    bool claimClient();
-    void dropClient();
-
 private:
-    MelfasTrackpadDevice *hid;
-    IOLock *client_lock;
-    bool client_claimed;
-};
+    IOHIDInterface *panel;
+    MelfasTrackpadDevice *trackpad;
+    MelfasPointerDevice *pointer;
+    IOLock *lock;
+    thread_call_t chord_call;
+    bool opened;
 
-class MelfasTrackpadUserClient : public IOUserClient {
-    OSDeclareDefaultStructors(MelfasTrackpadUserClient);
+    bool mouse_down;
+    int active_id;
+    uint16_t last_x;
+    uint16_t last_y;
+    bool pending;
+    int pending_id;
+    uint16_t pending_x;
+    uint16_t pending_y;
+    uint16_t pending_origin_x;
+    uint16_t pending_origin_y;
+    bool multi_lock;
+    bool logged_report;
 
-public:
-    virtual bool start(IOService *provider) override;
-    virtual IOReturn clientClose() override;
-    virtual IOReturn clientDied() override;
-    virtual IOReturn externalMethod(uint32_t selector, IOExternalMethodArguments *arguments,
-                                    IOExternalMethodDispatch *dispatch, OSObject *target,
-                                    void *reference) override;
-
-private:
-    MelfasTrackpad *owner;
-    bool claimed;
-    IOReturn submit(const MelfasTrackpadFrame *frame);
-    static IOReturn sSubmit(OSObject *target, void *reference, IOExternalMethodArguments *arguments);
+    void releaseHardware();
+    bool configurePanel();
+    void handlePanelReport(IOMemoryDescriptor *report, IOHIDReportType type, UInt32 reportID);
+    void handleContacts(const uint8_t *report, IOByteCount length);
+    void sendTrackpad(const uint8_t *body);
+    void postPointer(uint16_t x, uint16_t y, bool down);
+    void releaseMouse();
+    void cancelPending();
+    void commitPending();
+    void startPending(int tip_id, uint16_t x, uint16_t y);
+    void tapPending();
+    void chordExpired();
+    static bool draggedPastSlop(uint16_t x, uint16_t y, uint16_t origin_x, uint16_t origin_y);
+    static void reportThunk(OSObject *target, AbsoluteTime timestamp, IOMemoryDescriptor *report,
+                            IOHIDReportType type, UInt32 reportID, void *refcon);
+    static void chordThunk(thread_call_param_t param0, thread_call_param_t param1);
 };
 
 OSDefineMetaClassAndStructors(MelfasTrackpadDevice, IOHIDDevice);
+OSDefineMetaClassAndStructors(MelfasPointerDevice, IOHIDDevice);
 OSDefineMetaClassAndStructors(MelfasTrackpad, IOService);
-OSDefineMetaClassAndStructors(MelfasTrackpadUserClient, IOUserClient);
 
 static uint64_t uptimeMs() {
     AbsoluteTime now;
@@ -194,6 +284,101 @@ void MelfasTrackpadDevice::stamp(uint64_t ms) {
 void MelfasTrackpadDevice::sendReport(vm_size_t length) {
     input_report_buffer->setLength(length);
     handleReport(input_report_buffer, kIOHIDReportTypeInput);
+}
+
+int32_t MelfasTrackpadDevice::clampi(int32_t value, int32_t lo, int32_t hi) {
+    if (value < lo) return lo;
+    if (value > hi) return hi;
+    return value;
+}
+
+void MelfasTrackpadDevice::holdTap(MelfasTrackpadContact *live, int live_count) {
+    int down_n = 0;
+    for (int i = 0; i < live_count; i++) {
+        if (live[i].down) down_n++;
+    }
+    if (down_n == 0) {
+        tap_hold = false;
+        tap_moved = false;
+        tap_peak = 0;
+        memset(tap_origin, 0, sizeof tap_origin);
+        return;
+    }
+    if (down_n > tap_peak) tap_peak = down_n;
+    if (tap_moved) return;
+
+    for (int i = 0; i < live_count; i++) {
+        if (!live[i].down) continue;
+        bool known = false;
+        for (int s = 0; s < MELFAS_TRACKPAD_MAX_CONTACTS; s++) {
+            if (tap_origin[s].used && tap_origin[s].id == live[i].id) { known = true; break; }
+        }
+        if (known) continue;
+        for (int s = 0; s < MELFAS_TRACKPAD_MAX_CONTACTS; s++) {
+            if (tap_origin[s].used) continue;
+            tap_origin[s].used = true;
+            tap_origin[s].down = true;
+            tap_origin[s].id = live[i].id;
+            tap_origin[s].x = live[i].x;
+            tap_origin[s].y = live[i].y;
+            break;
+        }
+    }
+
+    if (down_n >= 2) tap_hold = true;
+    if (!tap_hold) return;
+
+    for (int i = 0; i < live_count; i++) {
+        if (!live[i].down) continue;
+        for (int s = 0; s < MELFAS_TRACKPAD_MAX_CONTACTS; s++) {
+            if (!tap_origin[s].used || tap_origin[s].id != live[i].id) continue;
+            int dx = ((int)live[i].x - (int)tap_origin[s].x) * PANEL_PHYS_X / PANEL_MAX;
+            int dy = ((int)live[i].y - (int)tap_origin[s].y) * PANEL_PHYS_Y / PANEL_MAX;
+            if (dx * dx + dy * dy > TAP_SLOP_001MM * TAP_SLOP_001MM) {
+                tap_hold = false;
+                tap_moved = true;
+                return;
+            }
+            break;
+        }
+    }
+
+    for (int i = 0; i < live_count; i++) {
+        if (!live[i].down) continue;
+        for (int s = 0; s < MELFAS_TRACKPAD_MAX_CONTACTS; s++) {
+            if (!tap_origin[s].used || tap_origin[s].id != live[i].id) continue;
+            live[i].x = tap_origin[s].x;
+            live[i].y = tap_origin[s].y;
+            break;
+        }
+    }
+}
+
+bool MelfasTrackpadDevice::tapClickPoint(uint16_t *x, uint16_t *y) {
+    if (!tap_hold || tap_moved || tap_peak < 2 || tap_peak > 3 || !x || !y) return false;
+    int32_t sum_x = 0, sum_y = 0, n = 0;
+    for (int s = 0; s < MELFAS_TRACKPAD_MAX_CONTACTS; s++) {
+        if (!tap_origin[s].used) continue;
+        sum_x += tap_origin[s].x;
+        sum_y += tap_origin[s].y;
+        n++;
+    }
+    if (n < 2) return false;
+    *x = (uint16_t)(sum_x / n);
+    *y = (uint16_t)(sum_y / n);
+    return true;
+}
+
+void MelfasTrackpadDevice::mapToTrackpad(uint16_t x, uint16_t y, int32_t *scaled_x, int32_t *scaled_y) const {
+    /* Offset from the gesture centroid, then 1 mm on the glass -> 1 mm on the Magic Trackpad.
+     * The start centroid sits at the centre of the virtual pad, so the gesture does not depend
+     * on where the hand landed on the 24-inch screen. */
+    int32_t dx = (int32_t)x - anchor_x;
+    int32_t dy = (int32_t)y - anchor_y;
+    int32_t sx = MT2_MAX_X / 2 + (int32_t)((int64_t)dx * PANEL_PHYS_X * MT2_MAX_X / ((int64_t)PANEL_MAX * MT2_PHYS_X));
+    int32_t sy = MT2_MAX_Y / 2 + (int32_t)((int64_t)dy * PANEL_PHYS_Y * MT2_MAX_Y / ((int64_t)PANEL_MAX * MT2_PHYS_Y));
+    *scaled_x = clampi(sx, 0, MT2_MAX_X);
+    *scaled_y = clampi(sy, 0, MT2_MAX_Y);
 }
 
 uint8_t MelfasTrackpadDevice::fingerType(int index, int count) {
@@ -225,6 +410,13 @@ bool MelfasTrackpadDevice::handleStart(IOService *provider) {
     lock = nullptr;
     memset(touch_active, 0, sizeof touch_active);
     memset(saved, 0, sizeof saved);
+    anchored = false;
+    anchor_x = 0;
+    anchor_y = 0;
+    tap_hold = false;
+    tap_moved = false;
+    tap_peak = 0;
+    memset(tap_origin, 0, sizeof tap_origin);
 
     lock = IOLockAlloc();
     if (!lock) return false;
@@ -316,6 +508,23 @@ IOReturn MelfasTrackpadDevice::submitFrame(const MelfasTrackpadFrame *frame) {
         }
     }
 
+    holdTap(live, live_count);
+
+    if (!anchored) {
+        int32_t sum_x = 0, sum_y = 0, down_n = 0;
+        for (int i = 0; i < live_count; i++) {
+            if (!live[i].down) continue;
+            sum_x += live[i].x;
+            sum_y += live[i].y;
+            down_n++;
+        }
+        if (down_n > 0) {
+            anchor_x = sum_x / down_n;
+            anchor_y = sum_y / down_n;
+            anchored = true;
+        }
+    }
+
     /* Left to right, so finger labels follow the hand. */
     for (int i = 0; i < live_count; i++) {
         for (int j = i + 1; j < live_count; j++) {
@@ -339,12 +548,14 @@ IOReturn MelfasTrackpadDevice::submitFrame(const MelfasTrackpadFrame *frame) {
         uint16_t touch_id = live[i].id % 15;
         MAGIC_TRACKPAD_INPUT_REPORT_FINGER &finger = input_report->FINGERS[i];
 
-        uint32_t scaled_x = ((uint32_t)live[i].x * MT2_MAX_X) / PANEL_MAX;
-        uint32_t scaled_y = ((uint32_t)live[i].y * MT2_MAX_Y) / PANEL_MAX;
+        int32_t scaled_x = MT2_MAX_X / 2;
+        int32_t scaled_y = MT2_MAX_Y / 2;
+        if (anchored)
+            mapToTrackpad(live[i].x, live[i].y, &scaled_x, &scaled_y);
         /* Panel Y grows downward. After the MT2 centering, invert so a swipe
          * toward the top of the screen is a swipe toward the top of the trackpad. */
-        finger.X = (SInt16)((int)scaled_x - (MT2_MAX_X / 2));
-        finger.Y = (SInt16)(((int)scaled_y - (MT2_MAX_Y / 2)) * -1);
+        finger.X = (SInt16)(scaled_x - (MT2_MAX_X / 2));
+        finger.Y = (SInt16)((scaled_y - (MT2_MAX_Y / 2)) * -1);
         finger.Finger = fingerType(i, live_count);
         finger.Angle = 0x4;
         finger.Identifier = (UInt8)(touch_id + 1);
@@ -374,16 +585,18 @@ IOReturn MelfasTrackpadDevice::submitFrame(const MelfasTrackpadFrame *frame) {
         /* Nothing to lift. Still clear the active flags. */
         memset(touch_active, 0, sizeof touch_active);
     }
+    if (!any_down)
+        anchored = false;
 
     memset(saved, 0, sizeof saved);
     int slot = 0;
-    for (int i = 0; i < frame->count && slot < MELFAS_TRACKPAD_MAX_CONTACTS; i++) {
-        if (!frame->contacts[i].down) continue;
+    for (int i = 0; i < live_count && slot < MELFAS_TRACKPAD_MAX_CONTACTS; i++) {
+        if (!live[i].down) continue;
         saved[slot].used = true;
         saved[slot].down = true;
-        saved[slot].id = frame->contacts[i].id;
-        saved[slot].x = frame->contacts[i].x;
-        saved[slot].y = frame->contacts[i].y;
+        saved[slot].id = live[i].id;
+        saved[slot].x = live[i].x;
+        saved[slot].y = live[i].y;
         slot++;
     }
 
@@ -408,8 +621,8 @@ IOReturn MelfasTrackpadDevice::newReportDescriptor(IOMemoryDescriptor **descript
 }
 
 static void appendSurface(OSData *data, bool with_id_prefix) {
-    uint8_t w0 = PANEL_PHYS_X & 0xff, w1 = (PANEL_PHYS_X >> 8) & 0xff;
-    uint8_t h0 = PANEL_PHYS_Y & 0xff, h1 = (PANEL_PHYS_Y >> 8) & 0xff;
+    uint8_t w0 = MT2_PHYS_X & 0xff, w1 = (MT2_PHYS_X >> 8) & 0xff;
+    uint8_t h0 = MT2_PHYS_Y & 0xff, h1 = (MT2_PHYS_Y >> 8) & 0xff;
     if (with_id_prefix) {
         unsigned char prefix[] = {0x1, 0xD9, 0x00, 0x11, 0x00};
         data->appendBytes(prefix, sizeof prefix);
@@ -512,8 +725,8 @@ IOReturn MelfasTrackpadDevice::getReport(IOMemoryDescriptor *report, IOHIDReport
         unsigned char bytes[] = {0x02, 0x01};
         buffer->appendBytes(bytes, sizeof bytes);
     } else if (report_id == 0xDB) {
-        uint8_t w0 = PANEL_PHYS_X & 0xff, w1 = (PANEL_PHYS_X >> 8) & 0xff;
-        uint8_t h0 = PANEL_PHYS_Y & 0xff, h1 = (PANEL_PHYS_Y >> 8) & 0xff;
+        uint8_t w0 = MT2_PHYS_X & 0xff, w1 = (MT2_PHYS_X >> 8) & 0xff;
+        uint8_t h0 = MT2_PHYS_Y & 0xff, h1 = (MT2_PHYS_Y >> 8) & 0xff;
         unsigned char bytes[] = {
             0xDB, 0x01, 0x02, 0x00,
             0xD1, 0x81,
@@ -548,7 +761,7 @@ OSNumber *MelfasTrackpadDevice::newPrimaryUsagePageNumber() const {
     return OSNumber::withNumber(kHIDPage_GenericDesktop, 32);
 }
 OSNumber *MelfasTrackpadDevice::newProductIDNumber() const {
-    return OSNumber::withNumber(0x0281, 32); /* MacBookAir10,1, VoodooInput on macOS 12+ */
+    return OSNumber::withNumber(MT2_USB_PRODUCT, 32);
 }
 OSString *MelfasTrackpadDevice::newProductString() const {
     return OSString::withCString("Magic Trackpad 2");
@@ -557,7 +770,7 @@ OSString *MelfasTrackpadDevice::newSerialNumberString() const {
     return OSString::withCString("Melfas Magic Trackpad 2");
 }
 OSString *MelfasTrackpadDevice::newTransportString() const {
-    return OSString::withCString("I2C");
+    return OSString::withCString("USB");
 }
 OSNumber *MelfasTrackpadDevice::newVendorIDNumber() const {
     return OSNumber::withNumber(0x05AC, 16);
@@ -569,29 +782,238 @@ OSNumber *MelfasTrackpadDevice::newVersionNumber() const {
     return OSNumber::withNumber(0x804, 32);
 }
 
-bool MelfasTrackpad::start(IOService *provider) {
-    if (!IOService::start(provider)) return false;
-    hid = nullptr;
-    client_claimed = false;
-    client_lock = IOLockAlloc();
-    if (!client_lock) return false;
+bool MelfasPointerDevice::handleStart(IOService *provider) {
+    if (!IOHIDDevice::handleStart(provider)) return false;
+    ready = false;
+    input_report_buffer = nullptr;
+    input_report = nullptr;
+    input_report_buffer = IOBufferMemoryDescriptor::inTaskWithOptions(
+        kernel_task, 0, sizeof(PointerReport));
+    if (!input_report_buffer) return false;
+    input_report = (PointerReport *)input_report_buffer->getBytesNoCopy();
+    memset(input_report, 0, sizeof(PointerReport));
+    ready = true;
+    IOLog("MelfasTrackpad: absolute pointer attached\n");
+    return true;
+}
 
-    hid = OSTypeAlloc(MelfasTrackpadDevice);
-    if (!hid || !hid->init()) {
-        IOLog("MelfasTrackpad: HID device init failed\n");
-        IOLockFree(client_lock);
-        client_lock = nullptr;
+void MelfasPointerDevice::handleStop(IOService *provider) {
+    ready = false;
+    if (input_report_buffer) {
+        input_report_buffer->release();
+        input_report_buffer = nullptr;
+        input_report = nullptr;
+    }
+    IOHIDDevice::handleStop(provider);
+}
+
+IOReturn MelfasPointerDevice::newReportDescriptor(IOMemoryDescriptor **descriptor) const {
+    IOBufferMemoryDescriptor *buffer =
+        IOBufferMemoryDescriptor::inTaskWithOptions(kernel_task, 0, sizeof pointer_descriptor);
+    if (!buffer) return kIOReturnNoResources;
+    buffer->writeBytes(0, pointer_descriptor, sizeof pointer_descriptor);
+    *descriptor = buffer;
+    return kIOReturnSuccess;
+}
+
+IOReturn MelfasPointerDevice::getReport(IOMemoryDescriptor *report, IOHIDReportType reportType, IOOptionBits options) {
+    (void)reportType;
+    (void)options;
+    if (!report || !ready || !input_report) return kIOReturnNotReady;
+    IOByteCount want = sizeof(PointerReport);
+    IOByteCount have = report->getLength();
+    if (want > have) want = have;
+    if (want) report->writeBytes(0, input_report, want);
+    return kIOReturnSuccess;
+}
+
+void MelfasPointerDevice::post(uint16_t x, uint16_t y, bool down) {
+    if (!ready || !input_report || !input_report_buffer) return;
+    input_report->buttons = down ? 1 : 0;
+    input_report->x = x;
+    input_report->y = y;
+    input_report_buffer->setLength(sizeof(PointerReport));
+    handleReport(input_report_buffer, kIOHIDReportTypeInput);
+}
+
+OSNumber *MelfasPointerDevice::newVendorIDNumber() const {
+    return OSNumber::withNumber(0x1FD2, 32);
+}
+OSNumber *MelfasPointerDevice::newProductIDNumber() const {
+    return OSNumber::withNumber(0x0001, 32);
+}
+OSString *MelfasPointerDevice::newTransportString() const {
+    return OSString::withCString("USB");
+}
+OSString *MelfasPointerDevice::newManufacturerString() const {
+    return OSString::withCString("Melfas");
+}
+OSNumber *MelfasPointerDevice::newPrimaryUsageNumber() const {
+    return OSNumber::withNumber(kHIDUsage_GD_Mouse, 32);
+}
+OSNumber *MelfasPointerDevice::newPrimaryUsagePageNumber() const {
+    return OSNumber::withNumber(kHIDPage_GenericDesktop, 32);
+}
+OSString *MelfasPointerDevice::newProductString() const {
+    return OSString::withCString("Melfas Touch Pointer");
+}
+OSString *MelfasPointerDevice::newSerialNumberString() const {
+    return OSString::withCString("Melfas Touch Pointer");
+}
+OSNumber *MelfasPointerDevice::newLocationIDNumber() const {
+    return OSNumber::withNumber(0x14400001, 32);
+}
+
+static bool attachHID(IOService *owner, IOHIDDevice *device) {
+    if (!device || !device->init()) return false;
+    if (!device->attach(owner) || !device->start(owner)) {
+        device->detach(owner);
+        device->release();
         return false;
     }
-    if (!hid->attach(this) || !hid->start(this)) {
-        IOLog("MelfasTrackpad: HID device start failed\n");
-        hid->detach(this);
-        hid->release();
-        hid = nullptr;
-        IOLockFree(client_lock);
-        client_lock = nullptr;
+    return true;
+}
+
+static void detachHID(IOService *owner, IOHIDDevice *device) {
+    if (!device) return;
+    device->stop(owner);
+    device->detach(owner);
+    device->release();
+}
+
+void MelfasTrackpad::releaseHardware() {
+    if (chord_call) {
+        thread_call_cancel_wait(chord_call);
+        thread_call_free(chord_call);
+        chord_call = nullptr;
+    }
+    if (opened && panel) {
+        panel->close(this);
+        opened = false;
+    }
+    if (trackpad) {
+        trackpad->releaseContacts();
+        detachHID(this, trackpad);
+        trackpad = nullptr;
+    }
+    if (pointer) {
+        detachHID(this, pointer);
+        pointer = nullptr;
+    }
+    if (lock) {
+        IOLockFree(lock);
+        lock = nullptr;
+    }
+    panel = nullptr;
+}
+
+bool MelfasTrackpad::configurePanel() {
+    uint8_t cert[257];
+    memset(cert, 0, sizeof cert);
+    cert[0] = 0x44;
+    IOBufferMemoryDescriptor *in = IOBufferMemoryDescriptor::inTaskWithOptions(
+        kernel_task, kIODirectionIn, sizeof cert);
+    if (in) {
+        in->writeBytes(0, cert, sizeof cert);
+        IOReturn gr = panel->getReport(in, kIOHIDReportTypeFeature, 0x44);
+        IOLog("MelfasTrackpad: feature 0x44 get 0x%x\n", gr);
+        in->release();
+    }
+
+    uint8_t mode[3] = {0x07, 0x02, 0x00};
+    IOBufferMemoryDescriptor *out = IOBufferMemoryDescriptor::inTaskWithOptions(
+        kernel_task, kIODirectionOut, sizeof mode);
+    if (!out) return false;
+    out->writeBytes(0, mode, sizeof mode);
+    IOReturn sr = panel->setReport(out, kIOHIDReportTypeFeature, 0x07);
+    out->release();
+    IOLog("MelfasTrackpad: feature 0x07 set 0x%x\n", sr);
+    return sr == kIOReturnSuccess;
+}
+
+bool MelfasTrackpad::start(IOService *provider) {
+    panel = nullptr;
+    trackpad = nullptr;
+    pointer = nullptr;
+    lock = nullptr;
+    chord_call = nullptr;
+    opened = false;
+    mouse_down = false;
+    active_id = -1;
+    last_x = last_y = 0;
+    pending = false;
+    pending_id = -1;
+    pending_x = pending_y = 0;
+    pending_origin_x = pending_origin_y = 0;
+    multi_lock = false;
+    logged_report = false;
+
+    if (!IOService::start(provider)) return false;
+
+    panel = OSDynamicCast(IOHIDInterface, provider);
+    if (!panel) {
+        IOService::stop(provider);
         return false;
     }
+
+    IOByteCount max_in = panel->getMaxReportSize(kIOHIDReportTypeInput);
+    OSNumber *page = OSDynamicCast(OSNumber, provider->getProperty("PrimaryUsagePage"));
+    OSNumber *usage = OSDynamicCast(OSNumber, provider->getProperty("PrimaryUsage"));
+    IOLog("MelfasTrackpad: interface max input %u usage %u:%u\n",
+          (unsigned)max_in,
+          page ? page->unsigned32BitValue() : 0,
+          usage ? usage->unsigned32BitValue() : 0);
+    /* Interface 1 is vendor-defined, 64-byte reports. The touch interface is 34 bytes. */
+    if (max_in != PANEL_REPORT_LEN && max_in != PANEL_REPORT_LEN - 1) {
+        IOService::stop(provider);
+        panel = nullptr;
+        return false;
+    }
+    if (page && page->unsigned32BitValue() != 0x0d) {
+        IOService::stop(provider);
+        panel = nullptr;
+        return false;
+    }
+
+    lock = IOLockAlloc();
+    if (!lock) {
+        IOService::stop(provider);
+        panel = nullptr;
+        return false;
+    }
+
+    trackpad = OSTypeAlloc(MelfasTrackpadDevice);
+    pointer = OSTypeAlloc(MelfasPointerDevice);
+    if (!attachHID(this, trackpad)) {
+        IOLog("MelfasTrackpad: Magic Trackpad 2 start failed\n");
+        trackpad = nullptr;
+        releaseHardware();
+        IOService::stop(provider);
+        return false;
+    }
+    if (!attachHID(this, pointer)) {
+        IOLog("MelfasTrackpad: pointer start failed\n");
+        pointer = nullptr;
+        releaseHardware();
+        IOService::stop(provider);
+        return false;
+    }
+
+    chord_call = thread_call_allocate(&MelfasTrackpad::chordThunk, this);
+    if (!chord_call) {
+        releaseHardware();
+        IOService::stop(provider);
+        return false;
+    }
+
+    if (!panel->open(this, 0, &MelfasTrackpad::reportThunk, nullptr)) {
+        IOLog("MelfasTrackpad: panel open failed\n");
+        releaseHardware();
+        IOService::stop(provider);
+        return false;
+    }
+    opened = true;
+    configurePanel();
 
     setName(MELFAS_TRACKPAD_SERVICE);
     registerService();
@@ -600,89 +1022,246 @@ bool MelfasTrackpad::start(IOService *provider) {
 }
 
 void MelfasTrackpad::stop(IOService *provider) {
-    if (hid) {
-        hid->stop(this);
-        hid->detach(this);
-        hid->release();
-        hid = nullptr;
-    }
-    if (client_lock) {
-        IOLockFree(client_lock);
-        client_lock = nullptr;
-    }
+    if (lock) IOLockLock(lock);
+    cancelPending();
+    releaseMouse();
+    if (multi_lock && trackpad) trackpad->releaseContacts();
+    multi_lock = false;
+    if (lock) IOLockUnlock(lock);
+    releaseHardware();
     IOService::stop(provider);
 }
 
-IOReturn MelfasTrackpad::submitFrame(const MelfasTrackpadFrame *frame) {
-    if (!hid) return kIOReturnNotReady;
-    return hid->submitFrame(frame);
+void MelfasTrackpad::reportThunk(OSObject *target, AbsoluteTime timestamp, IOMemoryDescriptor *report,
+                                 IOHIDReportType type, UInt32 reportID, void *refcon) {
+    (void)timestamp;
+    (void)refcon;
+    MelfasTrackpad *self = OSDynamicCast(MelfasTrackpad, target);
+    if (self) self->handlePanelReport(report, type, reportID);
 }
 
-void MelfasTrackpad::releaseContacts() {
-    if (hid) hid->releaseContacts();
+void MelfasTrackpad::chordThunk(thread_call_param_t param0, thread_call_param_t param1) {
+    (void)param1;
+    MelfasTrackpad *self = (MelfasTrackpad *)param0;
+    if (self) self->chordExpired();
 }
 
-bool MelfasTrackpad::claimClient() {
-    IOLockLock(client_lock);
-    bool ok = !client_claimed;
-    if (ok) client_claimed = true;
-    IOLockUnlock(client_lock);
-    return ok;
-}
+void MelfasTrackpad::handlePanelReport(IOMemoryDescriptor *report, IOHIDReportType type, UInt32 reportID) {
+    if (!report || type != kIOHIDReportTypeInput) return;
+    uint8_t bytes[64];
+    IOByteCount length = report->getLength();
+    if (length > sizeof bytes) length = sizeof bytes;
+    if (length < PANEL_REPORT_LEN - 1) return;
+    report->prepare();
+    report->readBytes(0, bytes, length);
+    report->complete();
 
-void MelfasTrackpad::dropClient() {
-    IOLockLock(client_lock);
-    client_claimed = false;
-    IOLockUnlock(client_lock);
-}
-
-bool MelfasTrackpadUserClient::start(IOService *provider) {
-    if (!IOUserClient::start(provider)) return false;
-    owner = OSDynamicCast(MelfasTrackpad, provider);
-    claimed = false;
-    if (!owner) return false;
-    if (!owner->claimClient()) return false;
-    claimed = true;
-    return true;
-}
-
-IOReturn MelfasTrackpadUserClient::clientClose() {
-    if (claimed && owner) {
-        owner->releaseContacts();
-        owner->dropClient();
-        claimed = false;
+    const uint8_t *body = nullptr;
+    IOByteCount body_len = 0;
+    if (length >= PANEL_REPORT_LEN && bytes[0] == PANEL_REPORT_ID) {
+        body = bytes;
+        body_len = length;
+    } else if (reportID == PANEL_REPORT_ID && length >= PANEL_REPORT_LEN - 1) {
+        /* Some stacks strip the report ID and pass it separately. */
+        uint8_t rebuilt[PANEL_REPORT_LEN];
+        rebuilt[0] = PANEL_REPORT_ID;
+        memcpy(rebuilt + 1, bytes, PANEL_REPORT_LEN - 1);
+        if (!logged_report) {
+            logged_report = true;
+            IOLog("MelfasTrackpad: panel report id 0x%x length %u, ID was separate\n",
+                  reportID, (unsigned)length);
+        }
+        handleContacts(rebuilt, PANEL_REPORT_LEN);
+        return;
+    } else {
+        return;
     }
-    terminate();
-    return kIOReturnSuccess;
+
+    if (!logged_report) {
+        logged_report = true;
+        IOLog("MelfasTrackpad: panel report id 0x%x length %u\n", bytes[0], (unsigned)body_len);
+    }
+    handleContacts(body, body_len);
 }
 
-IOReturn MelfasTrackpadUserClient::clientDied() {
-    return clientClose();
+void MelfasTrackpad::sendTrackpad(const uint8_t *report) {
+    if (!trackpad) return;
+    MelfasTrackpadFrame frame;
+    memset(&frame, 0, sizeof frame);
+    for (int c = 0; c < 5 && frame.count < MELFAS_TRACKPAD_MAX_CONTACTS; c++) {
+        const uint8_t *slot = report + 1 + c * 6;
+        uint16_t x = (uint16_t)(slot[2] | (slot[3] << 8));
+        uint16_t y = (uint16_t)(slot[4] | (slot[5] << 8));
+        bool live = (slot[0] & 1) || slot[1] || x || y;
+        if (!live) continue;
+        MelfasTrackpadContact *dst = &frame.contacts[frame.count++];
+        dst->id = slot[1];
+        dst->down = (slot[0] & 1) ? 1 : 0;
+        dst->x = x;
+        dst->y = y;
+    }
+    trackpad->submitFrame(&frame);
 }
 
-IOReturn MelfasTrackpadUserClient::submit(const MelfasTrackpadFrame *frame) {
-    if (!owner) return kIOReturnNotAttached;
-    return owner->submitFrame(frame);
+void MelfasTrackpad::postPointer(uint16_t x, uint16_t y, bool down) {
+    if (pointer) pointer->post(x, y, down);
 }
 
-IOReturn MelfasTrackpadUserClient::sSubmit(OSObject *target, void *reference, IOExternalMethodArguments *arguments) {
-    (void)reference;
-    MelfasTrackpadUserClient *client = OSDynamicCast(MelfasTrackpadUserClient, target);
-    if (!client || !arguments || !arguments->structureInput ||
-        arguments->structureInputSize != sizeof(MelfasTrackpadFrame))
-        return kIOReturnBadArgument;
-    return client->submit((const MelfasTrackpadFrame *)arguments->structureInput);
+void MelfasTrackpad::releaseMouse() {
+    if (!mouse_down) return;
+    postPointer(last_x, last_y, false);
+    mouse_down = false;
+    active_id = -1;
 }
 
-IOReturn MelfasTrackpadUserClient::externalMethod(uint32_t selector, IOExternalMethodArguments *arguments,
-                                                  IOExternalMethodDispatch *dispatch, OSObject *target,
-                                                  void *reference) {
-    (void)dispatch;
-    (void)target;
-    (void)reference;
-    static IOExternalMethodDispatch methods[] = {
-        { (IOExternalMethodAction)&MelfasTrackpadUserClient::sSubmit, 0, sizeof(MelfasTrackpadFrame), 0, 0 },
-    };
-    if (selector >= 1) return kIOReturnBadArgument;
-    return IOUserClient::externalMethod(selector, arguments, &methods[selector], this, nullptr);
+void MelfasTrackpad::cancelPending() {
+    if (!pending) return;
+    pending = false;
+    pending_id = -1;
+    if (chord_call) thread_call_cancel(chord_call);
+}
+
+void MelfasTrackpad::commitPending() {
+    if (!pending) return;
+    int tip_id = pending_id;
+    uint16_t x = pending_x;
+    uint16_t y = pending_y;
+    pending = false;
+    pending_id = -1;
+    if (chord_call) thread_call_cancel(chord_call);
+    last_x = x;
+    last_y = y;
+    postPointer(x, y, true);
+    mouse_down = true;
+    active_id = tip_id;
+}
+
+void MelfasTrackpad::startPending(int tip_id, uint16_t x, uint16_t y) {
+    pending = true;
+    pending_id = tip_id;
+    pending_x = x;
+    pending_y = y;
+    pending_origin_x = x;
+    pending_origin_y = y;
+    last_x = x;
+    last_y = y;
+    postPointer(x, y, false);
+    if (chord_call) {
+        uint64_t deadline = 0;
+        clock_interval_to_deadline(CHORD_MS, kMillisecondScale, &deadline);
+        thread_call_enter_delayed(chord_call, deadline);
+    }
+}
+
+void MelfasTrackpad::tapPending() {
+    if (!pending) return;
+    uint16_t x = pending_x;
+    uint16_t y = pending_y;
+    cancelPending();
+    postPointer(x, y, false);
+    postPointer(x, y, true);
+    postPointer(x, y, false);
+}
+
+void MelfasTrackpad::chordExpired() {
+    if (!lock) return;
+    IOLockLock(lock);
+    commitPending();
+    IOLockUnlock(lock);
+}
+
+bool MelfasTrackpad::draggedPastSlop(uint16_t x, uint16_t y, uint16_t origin_x, uint16_t origin_y) {
+    int dx = (int)x - (int)origin_x;
+    int dy = (int)y - (int)origin_y;
+    int px = dx * SCREEN_W / PANEL_MAX;
+    int py = dy * SCREEN_H / PANEL_MAX;
+    return px * px + py * py >= DRAG_PX * DRAG_PX;
+}
+
+void MelfasTrackpad::handleContacts(const uint8_t *report, IOByteCount length) {
+    if (length < PANEL_REPORT_LEN || !lock) return;
+
+    uint16_t xs[5];
+    uint16_t ys[5];
+    int ids[5];
+    int tips = 0;
+    for (int c = 0; c < 5; c++) {
+        const uint8_t *slot = report + 1 + c * 6;
+        if ((slot[0] & 1) == 0) continue;
+        ids[tips] = slot[1];
+        xs[tips] = (uint16_t)(slot[2] | (slot[3] << 8));
+        ys[tips] = (uint16_t)(slot[4] | (slot[5] << 8));
+        tips++;
+    }
+
+    IOLockLock(lock);
+
+    if (multi_lock) {
+        /* A trackpad tap clicks at the cursor. Move the absolute pointer to the
+         * finger centroid before the lift report, so the click lands where the
+         * fingers were. Two- and three-finger taps only, and only if the hold
+         * never turned into a scroll. */
+        if (tips == 0 && trackpad) {
+            uint16_t cx = 0, cy = 0;
+            if (trackpad->tapClickPoint(&cx, &cy)) {
+                last_x = cx;
+                last_y = cy;
+                postPointer(cx, cy, false);
+            }
+        }
+        sendTrackpad(report);
+        if (tips == 0) multi_lock = false;
+        IOLockUnlock(lock);
+        return;
+    }
+
+    if (tips >= 2) {
+        cancelPending();
+        releaseMouse();
+        multi_lock = true;
+        sendTrackpad(report);
+        IOLockUnlock(lock);
+        return;
+    }
+
+    if (tips == 0) {
+        if (pending) tapPending();
+        else releaseMouse();
+        IOLockUnlock(lock);
+        return;
+    }
+
+    if (pending) {
+        if (ids[0] != pending_id) {
+            tapPending();
+            startPending(ids[0], xs[0], ys[0]);
+            IOLockUnlock(lock);
+            return;
+        }
+        pending_x = xs[0];
+        pending_y = ys[0];
+        last_x = xs[0];
+        last_y = ys[0];
+        postPointer(xs[0], ys[0], false);
+        if (draggedPastSlop(xs[0], ys[0], pending_origin_x, pending_origin_y))
+            commitPending();
+        IOLockUnlock(lock);
+        return;
+    }
+
+    if (!mouse_down) {
+        startPending(ids[0], xs[0], ys[0]);
+        IOLockUnlock(lock);
+        return;
+    }
+    if (active_id != ids[0]) {
+        releaseMouse();
+        startPending(ids[0], xs[0], ys[0]);
+        IOLockUnlock(lock);
+        return;
+    }
+    last_x = xs[0];
+    last_y = ys[0];
+    postPointer(xs[0], ys[0], true);
+    IOLockUnlock(lock);
 }

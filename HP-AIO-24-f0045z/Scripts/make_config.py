@@ -35,7 +35,7 @@ LAYOUT = f"{MACOS}/{WLAN}"
 KNOWN_ISSUES = [
     "Graphics rely on UnifiedRed 0.3.0, an experimental pre-release (expect the odd panic or black screen). "
     "Black screen: add -crnoaccel (display only). -croff disables it.",
-    "Touchscreen needs MelfasTrackpad.kext plus the MelfasTouch menu bar app. One finger is an absolute pointer; two or more fingers are a Magic Trackpad 2, so the standard gestures come from macOS.",
+    "Touchscreen is driven by MelfasTrackpad.kext alone. One finger is an absolute pointer; two or more fingers are a Magic Trackpad 2, so the standard gestures come from macOS. Quit MelfasTouch if it is still installed.",
     "Sleep untested.",
 ]
 
@@ -168,10 +168,11 @@ def main(sample, vanilla, out, flavour, smbios_path=None):
         kext("BlueToolFixup.kext", "Monterey+: Bluetooth host fixup", min_kernel="21.0.0", wlan=True),
         kext("IntelBluetoothFirmware.kext", "Bluetooth 8087:0a2b firmware upload", wlan=True),
         kext("IntelBTPatcher.kext", "Bluetooth: HCI fixes for Intel on macOS 12+", wlan=True),
-        # Userspace cannot publish a virtual HID device without Apple's restricted entitlement.
-        # This kext publishes a Magic Trackpad 2 (VoodooInput's report descriptor and product 0x0281).
-        # MelfasTouch keeps one-finger absolute pointing and sends two or more contacts to the kext.
-        kext("MelfasTrackpad.kext", "Touchscreen multi-touch as Magic Trackpad 2"),
+        # The kext matches the Melfas IOHIDInterface, reads report 0x10, publishes an absolute
+        # pointer for one finger, and publishes a Magic Trackpad 2 (USB product 0x0265) for two
+        # or more fingers. Userspace cannot publish those virtual HID devices without Apple's
+        # restricted entitlement.
+        kext("MelfasTrackpad.kext", "Touchscreen: absolute pointer and Magic Trackpad 2"),
     ]
     k["Block"] = []
     k["Force"] = []

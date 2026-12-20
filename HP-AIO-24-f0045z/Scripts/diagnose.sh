@@ -66,7 +66,11 @@ sec() { printf '\n===== %s =====\n' "$1"; }
   echo "--- MelfasTrackpad"
   kextstat 2>/dev/null | grep -i MelfasTrackpad || echo "(MelfasTrackpad not loaded)"
   ioreg -l -w0 -r -c MelfasTrackpad 2>/dev/null | grep -E '\+-o|IOClass' | head
-  ioreg -l -w0 2>/dev/null | grep -E '"Product" = "Magic Trackpad 2"|"ProductID" = 641' | head
+  ioreg -l -w0 2>/dev/null | grep -E '"Product" = "Magic Trackpad 2"|"Product" = "Melfas Touch Pointer"|"ProductID" = 613|"TrackpadEmbedded"|"ApplePreferenceIdentifier"' | head
+  ioreg -l -w0 -r -c AppleMultitouchTrackpadHIDEventDriver 2>/dev/null | grep -E '\+-o|TrackpadEmbedded|ProductID|ApplePreferenceIdentifier' | head
+  echo "--- kernel log (MelfasTrackpad)"
+  log show --last boot --style compact --predicate 'process == "kernel"' 2>/dev/null \
+    | grep -i MelfasTrackpad | head -40
 
   sec "CPU load"
   top -l 2 -s 3 -o cpu -n 15 -stats pid,command,cpu,time,threads 2>/dev/null | tail -18

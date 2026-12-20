@@ -1,8 +1,8 @@
 # HP All-in-One 24-f0045z — Hackintosh Status
 
 > ## 🧪 Experimental
-> Ventura installs and boots with graphics acceleration, Wi-Fi, Bluetooth and audio. The touchscreen needs
-> `MelfasTrackpad.kext` in the EFI and the menu bar app `MelfasTouch` (see [Status](#status)). Graphics rely on
+> Ventura installs and boots with graphics acceleration, Wi-Fi, Bluetooth and audio. The touchscreen is
+> driven by `MelfasTrackpad.kext` in the EFI (see [Status](#status)). Graphics rely on
 > [UnifiedRed](https://github.com/CL0utM4N/UnifiedRed) 0.3.0, an experimental pre-release.
 
 ## Hardware
@@ -86,13 +86,19 @@ Ventura 13, installed on a Fusion Drive (SSD + HDD), 2026-12-19:
 - ✅ Audio (VoodooHDA): Speaker, Headphones, Microphone (Black Rear), Microphone (Digital)
 - ✅ Genesys hub, touchscreen and card reader enumerate (`XHC0 PRT8` marked connectable)
 - 🟡 High CPU load on the DEBUG EFI: `logd` and UnifiedRed's debug log. Judge load on RELEASE
-- 🟡 **Touchscreen** (Melfas `1fd2:6102`): the panel sends report `0x10` (1 to 5 contacts, X/Y 0..4095).
-  One finger is an absolute pointer: tap, drag, double-click. Two or more fingers are forwarded to
-  `MelfasTrackpad.kext`, which publishes a Magic Trackpad 2, so macOS runs the standard Trackpad gestures
-  (natural scrolling, secondary click, pinch, rotate, Mission Control, and the rest). Boot the EFI that
-  contains the kext, then run [`Touch/build/MelfasTouch.app`](Touch/). The Trackpad pane appears once the
-  virtual device is attached. Turn off Force Click if that option is shown. The earlier command-line tools
-  in `Scripts/` remain for dumps. Layout: [`Source/touch-descriptor.txt`](Source/touch-descriptor.txt)
+- ✅ **Touchscreen** (Melfas `1fd2:6102`): `MelfasTrackpad.kext` matches the panel and reads report `0x10`
+  (1 to 5 contacts, X/Y 0..4095). One finger is an absolute pointer: tap, drag, double-click, 1:1 with
+  the screen. Two or more fingers become an external Magic Trackpad 2 (USB product `0x0265`). The gesture
+  starts at the centroid of the fingers; each millimetre of movement on the glass is one millimetre on
+  that virtual trackpad, so a three-finger swipe fits in a hand span on this 24-inch panel. macOS then
+  runs the standard Trackpad gestures. A two-finger tap is held at the landing points until a finger
+  moves about 8 mm, so panel jitter is not read as a short scroll. A two- or three-finger tap moves
+  the absolute pointer to the finger centroid before the lift, so the click lands where the fingers were.
+  Confirmed on 2026-12-20. Boot the EFI that contains the kext. No menu bar app is required.
+  If `MelfasTouch` is still installed, quit it and turn off Open at Login, or it will fight the kext for
+  the pointer. System Settings shows Trackpad once that external device is attached. Turn off Force Click
+  if that option is shown. The earlier command-line tools in `Scripts/` remain for dumps. Layout:
+  [`Source/touch-descriptor.txt`](Source/touch-descriptor.txt)
 - ❓ Sleep: untested. The config has UnifiedRed's FCH sleep setup (`SSDT-FCHSLEEP`, no `_PRW` overrides)
 - ❓ Ethernet, brightness: not checked
 
@@ -129,5 +135,5 @@ HP-AIO-24-f0045z/
 ├── Source/                  ← hand-made SSDT (ACPI/), Linux dump, OpenCore SysReport (ACPI tables, PCI)
 ├── Scripts/                 ← build.sh + make_config.py (config generator, every choice commented), gen_smbios.py,
 │                              diagnose.sh, touch-dump, touch-mouse (run on the machine)
-└── Touch/                   ← MelfasTouch menu bar app and MelfasTrackpad.kext; `Scripts/build.sh` builds the kext into the EFI
+└── Touch/                   ← MelfasTrackpad.kext, built into the EFI by `Scripts/build.sh`. The old MelfasTouch app remains in this folder and is no longer required.
 ```
