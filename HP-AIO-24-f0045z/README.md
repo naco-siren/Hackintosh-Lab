@@ -36,7 +36,8 @@ product key) and PCI info come from OpenCore's SysReport: [`Source/SysReport-202
   gitignored) and writes ready-to-copy EFIs to `EFIs/local/…` (gitignored too). It reads its pinned inputs from
   `$RESOURCES` (default `~/Projects/Hacktinosh/Resources`): OpenCore 1.0.8 (DEBUG + RELEASE), OcBinaryData master
   (incl. `HfsPlus.efi`), Lilu 1.7.2, VirtualSMC 1.3.8, VoodooHDA 3.7.1-alpha, BrcmPatchRAM 2.7.2 (for BlueToolFixup),
-  ECEnabler 1.0.6, UnifiedRed 0.3.0 (released as `CarrizoRed`, + its `SSDT-PNLF`), FCHXHCIFix 1.1.0 (+ its SSDTs),
+  ECEnabler 1.0.6, UnifiedRed 0.3.0 (released as `CarrizoRed`, + its `SSDT-PNLF`; `Scripts/build_carrizored.sh`
+  rebuilds that tag from `References/UnifiedRed`), FCHXHCIFix 1.1.0 (+ its SSDTs),
   RealtekRTL8111 3.0.0, AirportItlwm 2.3.0 (Ventura build), IntelBluetoothFirmware 2.4.0, AMD_Vanilla at `eaf52ef`
   (core count set to 2 by `make_config.py`).
 - **Different WLAN card?** Every entry that only exists for the 8260NGW has a `Comment` starting with `[WLAN]`, and
@@ -86,8 +87,12 @@ Ventura 13, installed on a Fusion Drive (SSD + HDD), 2026-12-19:
 - ✅ Bluetooth (THIRD_PARTY_DONGLE, controller on)
 - ✅ Audio (VoodooHDA): Speaker, Headphones, Microphone (Black Rear), Microphone (Digital)
 - ✅ Genesys hub, touchscreen and card reader enumerate (`XHC0 PRT8` marked connectable)
+- ✅ RELEASE `logd` stays quiet. Stock CarrizoRed 0.3.0 printed every traced display call:
+  `dmesg` on 2026-12-20 had 2721 of 2753 lines in 4.1 s as `CarrizoRed:` traces, about 656 a second
+  (`uc.fbVBlank`, `uc.fbVUpdate`, `uc.fbDequeue`, `uc.swsubmit`, `uc.hwsubmit`).
+  `Scripts/build_carrizored.sh` rebuilds that tag and prints those lines only when `boot-args`
+  contain `-crdbg`. The stage wrappers stay installed. Confirmed on the RELEASE EFI the same day.
 - ✅ Boot chime, heard on 2026-12-20
-- 🟡 High CPU load on the DEBUG EFI: `logd` and UnifiedRed's debug log. Judge load on RELEASE
 - ✅ **Touchscreen** (Melfas `1fd2:6102`): `MelfasTrackpad.kext` matches the panel and reads report `0x10`
   (1 to 5 contacts, X/Y 0..4095). One finger is an absolute pointer: tap, drag, double-click, 1:1 with
   the screen. Two or more fingers become an external Magic Trackpad 2 (USB product `0x0265`). The gesture
@@ -134,7 +139,7 @@ HP-AIO-24-f0045z/
 │   │   ├── DEBUG/EFI/
 │   │   └── RELEASE/EFI/
 │   └── local/               ← your EFIs with SMBIOS (gitignored)
-├── Source/                  ← hand-made SSDT (ACPI/), Linux dump, OpenCore SysReport (ACPI tables, PCI)
+├── Source/                  ← hand-made SSDT (ACPI/), chime WAV (Resources/Audio), Linux dump, OpenCore SysReport
 ├── Scripts/                 ← build.sh + make_config.py (config generator, every choice commented), gen_smbios.py,
 │                              diagnose.sh, touch-dump, touch-mouse (run on the machine)
 └── Touch/                   ← MelfasTrackpad.kext, built into the EFI by `Scripts/build.sh`. The old MelfasTouch app remains in this folder and is no longer required.

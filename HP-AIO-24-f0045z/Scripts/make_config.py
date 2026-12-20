@@ -145,6 +145,7 @@ def main(sample, vanilla, out, flavour, smbios_path=None):
         kext("ECEnabler.kext", "Multi-byte EC field reads"),
         # UnifiedRed 0.3.0 is the newest release; it predates the rename, so the bundle is still CarrizoRed.kext
         # (boot-args keep their -cr names either way). It also names the GPU and CPU in About This Mac.
+        # Scripts/build_carrizored.sh rebuilds that tag and stops the per-frame trace IOLog unless -crdbg.
         kext("CarrizoRed.kext", "UnifiedRed 0.3.0: Stoney iGPU on Apple's Polaris drivers (display + Metal)"),
         # Codec ALC236 on the AMD HDA controller 1022:157a (DSDT: PCI0.AZAL, 00:09.2). AppleHDAController only starts
         # on controllers in its own table; AppleALC patches AMD into it for the Zen IDs 1457/1487/15E3 only
@@ -232,7 +233,7 @@ def main(sample, vanilla, out, flavour, smbios_path=None):
     nv = p["NVRAM"]["Add"]["7C436110-AB2A-4BBB-A880-FE41995C9F82"]
     nv.pop("#INFO (prev-lang:kbd)", None)
     # npci=0x3000: AMD without an "Above 4G decoding" BIOS option (fx.md; the D509BA and HP Kabini EFIs too).
-    # debug: -crdbg = UnifiedRed's debug log (with its Debug build); debug=0x100 keeps a panic on screen.
+    # debug: -crdbg = UnifiedRed's debug log, and the per-frame CarrizoRed trace. debug=0x100 keeps a panic on screen.
     common = "keepsyms=1 npci=0x3000"
     nv["boot-args"] = (f"-v {common} debug=0x100 -liludbgall msgbuf=1048576 -crdbg" if debug else common) + \
         "".join(" " + a for a in WLAN_BOOT_ARGS)

@@ -10,6 +10,8 @@
 #   EFIs/local/<macOS>/<WLAN>/<FLAV>/EFI    with Source/smbios.local.plist, gitignored -> copy to an ESP
 # Inputs are NOT in this repo: they live in $RESOURCES (default ~/Projects/Hacktinosh/Resources), sorted by class
 # (see Resources/README.md). Every input is pinned by file name below.
+# CarrizoRed is then rebuilt from the UnifiedRed tag v0.3.0 (default ~/Projects/Hacktinosh/References/UnifiedRed)
+# by Scripts/build_carrizored.sh, which needs MacKernelSDK and the Lilu DEBUG zip.
 #
 # usage: Scripts/build.sh [RELEASE|DEBUG ...]   (default: both; generates Source/smbios.local.plist on first run)
 set -euo pipefail
@@ -51,8 +53,10 @@ EOF
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-echo "== common: OC Docs/ocvalidate, OcBinaryData, FCHXHCIFix SSDTs, MelfasTrackpad"
+echo "== common: OC Docs/ocvalidate, OcBinaryData, FCHXHCIFix SSDTs, MelfasTrackpad, CarrizoRed"
 bash "$ROOT/Touch/Kext/build.sh"
+bash "$HERE/build_carrizored.sh" RELEASE "$ROOT/Touch/Kext/build/CarrizoRed-RELEASE.kext"
+bash "$HERE/build_carrizored.sh" DEBUG "$ROOT/Touch/Kext/build/CarrizoRed-DEBUG.kext"
 mkdir -p "$WORK/oc-rel" "$WORK/ocbin" "$WORK/acpi"
 unzip -q "$RES/OpenCore/OpenCore-$OC_VER-RELEASE.zip" 'Docs/*' 'Utilities/ocvalidate/*' -d "$WORK/oc-rel"
 unzip -q "$RES/OcBinaryData/OcBinaryData-master.zip" -d "$WORK/ocbin"
@@ -113,6 +117,9 @@ info["IOKitPersonalities"]["VoodooHDA-157a"] = base
 plistlib.dump(info, open(path, "wb"))
 ' "$WORK/kexts-$flav/VoodooHDA_BL.kext/Contents/Info.plist"
   cp -R "$ROOT/Touch/Kext/build/MelfasTrackpad.kext" "$WORK/kexts-$flav/"
+  # Stock 0.3.0 IOLogs every traced display call. The local build prints those only with -crdbg.
+  rm -rf "$WORK/kexts-$flav/CarrizoRed.kext"
+  cp -R "$ROOT/Touch/Kext/build/CarrizoRed-$flav.kext" "$WORK/kexts-$flav/CarrizoRed.kext"
   xattr -dr com.apple.quarantine "$WORK/kexts-$flav" 2>/dev/null || true
   assemble "$flav" "$OUT/$LAYOUT/$flav" ""
   assemble "$flav" "$OUT/local/$LAYOUT/$flav" "$SMBIOS"

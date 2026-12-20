@@ -7,6 +7,7 @@
 #   - Touchscreen: Melfas 1fd2:6102 (USB HID, xHCI behind a Genesys hub): which HID objects exist, its report
 #     descriptor
 #   - CPU load: top processes and kernel_task
+#   - CarrizoRed: whether dmesg still fills with per-frame "CarrizoRed: ->" trace lines
 #
 # Usage:   bash diagnose.sh
 # Output:  ~/Desktop/aio-diagnose-YYYYMMDD-HHMM.txt   (copy it back with the USB stick or AirDrop)
@@ -82,6 +83,11 @@ sec() { printf '\n===== %s =====\n' "$1"; }
   sec "UnifiedRed log (newest)"
   L=$(ls -t /private/var/log/CarrizoRed-*.log /private/var/log/UnifiedRed-*.log 2>/dev/null | head -1)
   [ -n "$L" ] && { echo "$L"; tail -40 "$L"; } || echo "(none)"
+
+  sec "CarrizoRed trace in dmesg"
+  # Stock 0.3.0 prints every traced display call. The local build prints those only with -crdbg.
+  dmesg 2>/dev/null | grep -c 'CarrizoRed: ->' || true
+  dmesg 2>/dev/null | grep 'CarrizoRed:' | tail -20 || echo "(no CarrizoRed lines in dmesg)"
 } > "$OUT" 2>&1
 
 echo "written: $OUT ($(wc -l < "$OUT") lines)"
