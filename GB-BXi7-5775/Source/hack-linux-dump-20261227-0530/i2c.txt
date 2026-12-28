@@ -1,0 +1,34 @@
+=== /sys/bus/i2c/devices/*/name ===
+/sys/bus/i2c/devices/0-0050/name:spd
+/sys/bus/i2c/devices/i2c-0/name:SMBus I801 adapter at 0000:00:1f.3
+/sys/bus/i2c/devices/i2c-1/name:i915 gmbus vga
+/sys/bus/i2c/devices/i2c-2/name:i915 gmbus dpc
+/sys/bus/i2c/devices/i2c-3/name:i915 gmbus dpb
+/sys/bus/i2c/devices/i2c-4/name:i915 gmbus dpd
+/sys/bus/i2c/devices/i2c-5/name:AUX C/DDI C/PHY C
+
+=== ls /sys/bus/i2c/devices/ ===
+total 0
+drwxr-xr-x 2 root root 0 Dec 27 05:29 .
+drwxr-xr-x 4 root root 0 Dec 27 05:29 ..
+lrwxrwxrwx 1 root root 0 Dec 27 05:29 0-0050 -> ../../../devices/pci0000:00/0000:00:1f.3/i2c-0/0-0050
+lrwxrwxrwx 1 root root 0 Dec 27 05:29 i2c-0 -> ../../../devices/pci0000:00/0000:00:1f.3/i2c-0
+lrwxrwxrwx 1 root root 0 Dec 27 05:29 i2c-1 -> ../../../devices/pci0000:00/0000:00:02.0/i2c-1
+lrwxrwxrwx 1 root root 0 Dec 27 05:29 i2c-2 -> ../../../devices/pci0000:00/0000:00:02.0/i2c-2
+lrwxrwxrwx 1 root root 0 Dec 27 05:29 i2c-3 -> ../../../devices/pci0000:00/0000:00:02.0/i2c-3
+lrwxrwxrwx 1 root root 0 Dec 27 05:29 i2c-4 -> ../../../devices/pci0000:00/0000:00:02.0/i2c-4
+lrwxrwxrwx 1 root root 0 Dec 27 05:29 i2c-5 -> ../../../devices/pci0000:00/0000:00:02.0/drm/card1/card1-DP-1/i2c-5
+
+=== i2cdetect per bus (if i2c-tools installed) ===
+--- i2c-0 ---
+(i2cdetect not available or bus busy)
+--- i2c-1 ---
+(i2cdetect not available or bus busy)
+--- i2c-2 ---
+(i2cdetect not available or bus busy)
+--- i2c-3 ---
+(i2cdetect not available or bus busy)
+--- i2c-4 ---
+(i2cdetect not available or bus busy)
+--- i2c-5 ---
+(i2cdetect not available or bus busy)

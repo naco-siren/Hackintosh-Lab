@@ -1,0 +1,21 @@
+total 0
+drwxr-xr-x 4 root root     0 Dec 27 05:29 .
+drwxr-xr-x 7 root root     0 Dec 27 05:29 ..
+-r-------- 1 root root   188 Dec 27 05:30 APIC
+-r-------- 1 root root   160 Dec 27 05:30 ASF!
+-r-------- 1 root root    56 Dec 27 05:30 BGRT
+-r-------- 1 root root 81617 Dec 27 05:30 DSDT
+-r-------- 1 root root   268 Dec 27 05:30 FACP
+-r-------- 1 root root    64 Dec 27 05:30 FACS
+-r-------- 1 root root   156 Dec 27 05:30 FIDT
+-r-------- 1 root root    68 Dec 27 05:30 FPDT
+-r-------- 1 root root    56 Dec 27 05:30 HPET
+-r-------- 1 root root    60 Dec 27 05:30 MCFG
+-r-------- 1 root root   789 Dec 27 05:30 SSDT1
+-r-------- 1 root root  3197 Dec 27 05:30 SSDT2
+-r-------- 1 root root  1337 Dec 27 05:30 SSDT3
+-r-------- 1 root root  2932 Dec 27 05:30 SSDT4
+-r-------- 1 root root 23798 Dec 27 05:30 SSDT5
+-r-------- 1 root root    66 Dec 27 05:30 UEFI
+drwxr-xr-x 2 root root     0 Dec 27 05:30 data
+drwxr-xr-x 2 root root     0 Dec 27 05:30 dynamic

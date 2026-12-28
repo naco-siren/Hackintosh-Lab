@@ -1,0 +1,2 @@
+[    0.312798] i2c_dev: i2c /dev entries driver
+[    4.601114] i2c i2c-0: Successfully instantiated SPD at 0x50
